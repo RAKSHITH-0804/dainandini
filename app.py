@@ -5,6 +5,7 @@ from datetime import datetime
 import streamlit as st
 
 import auth
+import calendar_page
 import conversation
 import dialogs
 import firestore_service
@@ -56,12 +57,15 @@ except Exception:
 
 shell.sidebar(entries, today, tz)
 shell.top_bar()
-dialogs.show_requested(today, tz)
-sync_browser()
 
 if state.page == "insights":
     insights.render(entries, today, tz)
 elif state.page == "perspective":
     perspective.render()
+elif state.page == "calendar":
+    calendar_page.render(entries, today, tz)
 else:
     journal.render(auth.first_name(state.user), today)
+
+dialogs.show_requested(entries, today, tz)  # last, because any screen can ask for a dialog
+sync_browser()

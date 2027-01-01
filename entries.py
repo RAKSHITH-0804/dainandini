@@ -54,3 +54,12 @@ def grouped(entries: List[Entry], today: date, tz: tzinfo) -> List[Tuple[str, Li
         else:
             groups["Older"].append(entry)
     return [(name, items) for name, items in groups.items() if items]
+
+
+def search(entries: List[Entry], query: str) -> List[Entry]:
+    """Entries whose title, text or place contains every word of the query."""
+    words = query.casefold().split()
+    return [e for e in entries if all(
+        word in " ".join([entry_title(e), entry_text(e), e.get("place") or e.get("location_tag") or ""]).casefold()
+        for word in words
+    )]

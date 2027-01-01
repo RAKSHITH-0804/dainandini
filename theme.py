@@ -163,7 +163,7 @@ body [data-testid="stElementContainer"], body [data-testid="stLayoutWrapper"], b
 body [data-testid="stHorizontalBlock"], body [data-testid="stColumn"], body [data-testid="stMainBlockContainer"], body [data-testid="stChatMessageContent"],
 body [data-testid="stMarkdownContainer"], body [data-testid="stMarkdownContainer"] :is(p, li, ul, ol, h1, h2, h3, h4, strong, em),
 body [data-testid="stDialog"] [role="dialog"] :not(button, button *), body [data-testid="stChatMessage"], body [data-testid="stWidgetLabel"],
-body [data-testid="stText"], body [data-testid="stSpinner"] * { color: inherit; }
+body [data-testid="stText"], body [data-testid="stText"] *, body [data-testid="stSpinner"] * { color: inherit; }
 body .stMain, body [data-testid="stBottom"], body [data-testid="stDialog"] { color: var(--dn-text); }
 
 /* Streamlit pulls the next element up after Markdown; our own blocks don't need that */
@@ -192,13 +192,21 @@ body :is(.st-key-leave_confirm_btn, .st-key-delete_all_btn) button { color: var(
 body :is(.st-key-delete_actions, .st-key-delete_all_actions) [data-testid="stBaseButton-primary"] { background: #b3261e; color: #ffffff; }
 
 /* ---------- Inputs ---------- */
-body [data-testid="stTextInputRootElement"], body [data-testid="stTextAreaRootElement"], body [data-testid="stDateInput"] [role="group"],
-body [data-testid="stDateInput"] [data-baseweb="input"] {
+body [data-testid="stTextInputRootElement"], body [data-testid="stTextAreaRootElement"], body [data-testid="stDateInputField"] {
     background: var(--dn-page); border: 1px solid var(--dn-border); border-radius: 10px; color: var(--dn-text);
 }
 body :is([data-testid="stTextInputRootElement"], [data-testid="stTextAreaRootElement"]):focus-within { border-color: var(--dn-gold); }
 body :is([data-testid="stTextInput"], [data-testid="stTextArea"], [data-testid="stDateInput"]) :is(input, textarea, [role="spinbutton"]) { background: transparent; color: var(--dn-text); caret-color: var(--dn-text); }
 body :is(input, textarea)::placeholder { color: var(--dn-text-muted); opacity: 1; }
+
+/* Date picker, attached to the page body */
+body [data-testid="stDateInputCalendar"] { background: var(--dn-surface); border: 1px solid var(--dn-border); border-radius: 12px; }
+body [data-testid="stDateInputCalendar"] * { color: var(--dn-text); }
+body [data-testid="stDateInputCalendar"] [data-disabled="true"] { color: var(--dn-text-muted); opacity: 0.5; }
+body [data-testid="stDateInputCalendar"] [data-selected="true"] { background: var(--dn-primary); color: var(--dn-on-primary); }
+body [role="listbox"] { background: var(--dn-surface); }
+body [role="option"] { color: var(--dn-text); }
+body [role="option"]:is(:hover, [aria-selected="true"]) { background: var(--dn-surface-high); }
 
 /* Messages and toasts */
 body [data-testid="stAlertContainer"] { background: var(--dn-surface-high); border: 1px solid var(--dn-gold); color: var(--dn-text); border-radius: 12px; }
@@ -211,6 +219,7 @@ body [data-testid="stToast"] * { color: #fff8ec; }
 body [data-testid="stDialog"] { background: #101f1a66; backdrop-filter: blur(4px); font-family: 'Segoe UI', system-ui, Roboto, Arial, sans-serif; }
 body [data-testid="stDialog"] [role="dialog"] { background: var(--dn-surface); color: var(--dn-text); border: 1px solid var(--dn-border); border-radius: 19px; }
 body [data-testid="stDialog"] > div { background: transparent; }
+body [data-testid="stDialog"] button[aria-label="Close"], body [data-testid="stDialog"] button[aria-label="Close"] * { color: var(--dn-text); }
 body [data-testid="stText"] { font-family: inherit; white-space: pre-wrap; }
 
 /* ---------- Theme picker ---------- */
@@ -336,6 +345,36 @@ body .st-key-shift_note { background: var(--dn-surface-high); border-radius: 12p
 body :is(.st-key-digest, .st-key-shift_card) [data-testid="stMarkdownContainer"]:has(> h2) { margin-bottom: 0; }
 .dn-note { line-height: 1.6; overflow-wrap: anywhere; }
 
+/* ---------- Entry lists ---------- */
+body [class*="st-key-entry_list_"] { background: var(--dn-surface); border: 1px solid var(--dn-border); border-radius: 19px; padding: 0 20px; gap: 0; }
+body [class*="st-key-entry_row_"] { position: relative; gap: 0; }
+[data-testid="stLayoutWrapper"]:has(> [class*="st-key-entry_row_"]) + [data-testid="stLayoutWrapper"] { border-top: 1px solid var(--dn-border); }
+.dn-row { display: flex; align-items: center; gap: 15px; padding: 15px 0; }
+.dn-row svg { width: 34px; height: 34px; flex: none; }
+.dn-row div { flex: 1; min-width: 0; }
+.dn-row b { display: block; font: 19px Georgia, 'Noto Serif', serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dn-row span { display: block; color: var(--dn-text-muted); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dn-row small { color: var(--dn-text-muted); flex: none; }
+body [class*="st-key-entry_row_"] [data-testid="stElementContainer"]:has(button) { position: absolute; inset: 0; width: 100%; }
+[class*="st-key-entry_row_"] [data-testid="stButton"] { height: 100%; width: 100%; }
+body [class*="st-key-entry_row_"] button, body [class*="st-key-entry_row_"] button:hover { width: 100%; height: 100%; background: transparent; border: 0; color: transparent; }
+body [class*="st-key-entry_row_"]:hover b { color: var(--dn-primary-text); }
+
+/* ---------- Calendar ---------- */
+body :is(.st-key-calendar_head, .st-key-calendar_month, .st-key-calendar_day_head) { flex-wrap: nowrap; }
+body .st-key-calendar_head h1 { margin: 0 !important; }
+body :is(.st-key-calendar_month, .st-key-calendar_day_head) [data-testid="stMarkdownContainer"] { margin: 0; }
+body .st-key-calendar_card { background: var(--dn-surface); border: 1px solid var(--dn-border); border-radius: 19px; padding: 20px 22px; }
+body .st-key-calendar_grid { gap: 6px; }
+body .st-key-calendar_grid [data-testid="stHorizontalBlock"] { flex-wrap: nowrap; gap: 6px; }
+body .st-key-calendar_grid [data-testid="stColumn"] { min-width: 0; flex: 1 1 0; }
+.dn-weekdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; color: var(--dn-text-muted); }
+body .st-key-calendar_grid button { min-height: 62px; flex-direction: column; gap: 2px; padding: 4px 0; justify-content: center; }
+.st-key-calendar_grid button > div { flex: none; }
+body .st-key-calendar_grid button[data-testid="stBaseButton-secondary"] { background: var(--dn-surface-high); border: 1px solid var(--dn-primary-text); }
+body .st-key-calendar_grid button:disabled { color: var(--dn-text-muted); opacity: 0.55; }
+.st-key-calendar_grid button::after { width: 23px; height: 23px; flex: none; line-height: 23px; background: center / contain no-repeat; }
+
 /* ---------- Mood buttons ---------- */
 body .st-key-moods [data-testid="stHorizontalBlock"] { flex-wrap: nowrap; gap: 7px; }
 body .st-key-moods [data-testid="stColumn"] { min-width: 0; flex: 1 1 0; }
@@ -361,6 +400,9 @@ body .st-key-moods button p { font-size: 13px; }
     .dn-footer { font-size: 12px; }
     .dn-card, body :is(.st-key-digest, .st-key-shift_card) { padding: 16px; }
     .dn-bars { gap: 4px; }
+    body .st-key-calendar_card { padding: 14px 8px; }
+    body .st-key-calendar_grid, body .st-key-calendar_grid [data-testid="stHorizontalBlock"], .dn-weekdays { gap: 3px; }
+    body [class*="st-key-entry_list_"] { padding: 0 14px; }
     body [data-testid="stBottomBlockContainer"] { padding: 8px 13px 10px; }
     body [data-testid="stChatInput"] > div { padding: 12px; }
 }

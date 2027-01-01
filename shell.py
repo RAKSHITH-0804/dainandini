@@ -11,6 +11,7 @@ from theme import theme_logo
 PAGES = {
     "insights": ("Insights", ":material/bar_chart:"),
     "perspective": ("Perspective Shift", ":material/wand_stars:"),
+    "calendar": ("Calendar", ":material/calendar_today:"),
 }
 
 
@@ -31,6 +32,9 @@ def sidebar(entries: list, today: date, tz):
         st.markdown(f'<div class="dn-brand">{theme_logo(on_sidebar=True)}<span>{APP_NAME}</span></div>', unsafe_allow_html=True)
         if clicked(st.button("New reflection", key="new_btn", icon=":material/add:", width="stretch")):
             dialogs.leave("new")
+        if clicked(st.button("Search reflections", key="search_btn", icon=":material/search:", width="stretch", type="tertiary")):
+            state.pop("search_text", None)
+            dialogs.request("search")
         for page, (label, icon) in PAGES.items():
             if clicked(st.button(label, key=f"nav_{page}", icon=icon, width="stretch", type=_nav_type(state.page == page))):
                 state.page = page
@@ -45,22 +49,13 @@ def sidebar(entries: list, today: date, tz):
                     active = state.page == "journal" and (state.active_entry or {}).get("id") == entry["id"]
                     if clicked(st.button(entry_title(entry), key=f"open_{entry['id']}", icon=":material/chat_bubble:",
                                          width="stretch", type=_nav_type(active))):
-                        open_entry(entry)
+                        dialogs.open_entry(entry)
 
         name = state.user["name"].strip() or "Account"
         letter = next((c.upper() for c in name if c.isalnum()), "•")
         st.html(f'<style>.st-key-account button::before {{ content: "{letter}"; }}</style>')
         if clicked(st.button(name, key="account", width="stretch", type="tertiary", help="Settings")):
             dialogs.request("settings")
-
-
-def open_entry(entry: dict):
-    """Show a saved entry. If it is already open, go back to it and keep unsaved messages."""
-    state = st.session_state
-    if (state.active_entry or {}).get("id") == entry["id"]:
-        state.page = "journal"
-        st.rerun()
-    dialogs.leave("open", entry=entry)
 
 
 def top_bar():
