@@ -1,5 +1,7 @@
 # Deploy Dainandini to Cloud Run
 
+> These steps and the Docker build have not been tested for this version.
+
 The Cloud Run service, its service account and the `reflectpulse-secrets-toml` secret keep the old name `reflectpulse`. Renaming them would create new ones instead of updating yours.
 
 Run these in PowerShell, in the project folder. Cloud Run, Cloud Build, Artifact Registry and Secret Manager can cost money, so set a budget alert first. An open browser tab keeps an instance running and billed.

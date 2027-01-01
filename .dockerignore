@@ -18,6 +18,10 @@ venv
 .pytest_cache
 
 # Not needed at runtime
+.github
+.devcontainer
+.gitattributes
+docs
 Testing
 tests
 requirements-dev.txt

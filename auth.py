@@ -15,14 +15,17 @@ SIGN_IN_ERROR_MESSAGE = "Sign-in isn't available right now. Please try again in 
 # browser cookie so they survive the redirect, and verifies Google's ID token.
 # Its settings live in the [auth] section of .streamlit/secrets.toml.
 
+
 def is_dev_login_enabled() -> bool:
     """The sandbox login is for local development only, never on Cloud Run."""
     return os.environ.get("APP_ENV", "").strip().lower() == "development" and not IS_PRODUCTION
+
 
 SIGN_IN_RESULT_MESSAGES = {
     "cancelled": "Sign-in didn't finish because it was cancelled. You can try again.",
     "failed": "Sign-in didn't finish. Please try again.",
 }
+
 
 def show_sign_in_result():
     """Explain a cancelled or failed Google sign-in (reported by main.py)."""
@@ -33,6 +36,7 @@ def show_sign_in_result():
     if message:
         st.warning(message)
 
+
 def start_google_login():
     """Send the browser to Google. Setup problems are logged, not shown."""
     try:
@@ -40,6 +44,7 @@ def start_google_login():
     except Exception:
         logger.exception("Could not start Google sign-in. Check [auth] in .streamlit/secrets.toml.")
         st.error(SIGN_IN_ERROR_MESSAGE)
+
 
 def sync_google_user() -> bool:
     """Copy the verified Google identity into session state. True if signed in."""
@@ -62,11 +67,13 @@ def sync_google_user() -> bool:
     st.session_state.authenticated = True
     return True
 
+
 def first_name(user: dict) -> str:
     """The name to greet the user with, without a title such as "Dr"."""
     titles = {"dr", "mr", "mrs", "ms", "prof"}
     names = [part for part in user["name"].split() if part.lower().rstrip(".") not in titles]
     return names[0] if names else user["name"].strip() or "friend"
+
 
 def set_authenticated_user(email: str, name: str):
     """Create a local session without Google. Used only by the dev sandbox login."""
@@ -76,6 +83,7 @@ def set_authenticated_user(email: str, name: str):
         "email": email,
         "name": name,
     }
+
 
 def logout_user():
     """Clear everything held for this user, including the sign-in cookie."""
@@ -87,6 +95,7 @@ def logout_user():
         st.stop()
     st.rerun()
 
+
 PRIVACY_TEXT = f"""
 - Your messages, photos and voice notes are sent to Google's Gemini API to write replies and insights.
 - Your conversations, moods, places and insights are saved in a Google Firestore database under your Google account ID. Photos and voice notes are not saved.
@@ -96,9 +105,11 @@ PRIVACY_TEXT = f"""
 {APP_NAME} is for reflection only. It is not medical advice.
 """
 
+
 @st.dialog("Privacy")
 def privacy_dialog():
     st.markdown(PRIVACY_TEXT)
+
 
 def show_login_page():
     """Login page: a cover on the left and sign-in on the right. Its styles are in theme.py."""

@@ -7,6 +7,7 @@ import pytest
 
 import auth
 import gemini_service as gs
+import prompts
 from conftest import ROOT, XSS
 from ui_safety import safe_multiline, safe_text
 
@@ -15,7 +16,7 @@ HISTORY = [{"role": "user", "content": "hello"}]
 
 
 def test_crisis_numbers_in_order_everywhere():
-    for text in (gs.SECURITY_CONSTITUTION, gs.CRISIS_INSTRUCTION):
+    for text in (prompts.CHAT_INSTRUCTION, prompts.CRISIS_INSTRUCTION):
         spots = [text.index(n) for n in ("14416", "1-800-891-4416", "988 (", "112 in India")]
         assert spots == sorted(spots)
 
