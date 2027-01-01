@@ -6,6 +6,10 @@ secondaryBackgroundColor = "#2A2420"
 textColor = "#EAE3D8"
 font = "sans serif"
 
+[server]
+# Each file is uploaded in its own request, and Cloud Run accepts 32MB per request
+maxUploadSize = 20
+
 [client]
 toolbarMode = "minimal"
 showErrorDetails = false

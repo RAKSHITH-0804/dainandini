@@ -200,3 +200,23 @@ def delete_journal_entry(user_id: str, entry_id: str) -> bool:
     except Exception as e:
         logger.error(f"Error deleting journal entry {entry_id} for user {user_id}: {e}")
         raise
+
+def delete_all_entries(user_id: str) -> int:
+    """
+    Permanently deletes every journal entry of one user and returns how many.
+    Path: users/{user_id}/journals
+    """
+    verify_tenant_context(user_id)
+    if not db:
+        raise ConnectionError("Firestore client is not initialized.")
+
+    journals_ref = db.collection("users").document(user_id).collection("journals")
+    deleted = 0
+    while docs := journals_ref.limit(400).get():  # a batch can hold up to 500 writes
+        batch = db.batch()
+        for doc in docs:
+            batch.delete(doc.reference)
+        batch.commit()
+        deleted += len(docs)
+    logger.info(f"Deleted all {deleted} journal entries for user {user_id}.")
+    return deleted

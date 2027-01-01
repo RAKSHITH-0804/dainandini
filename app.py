@@ -15,6 +15,9 @@ from ui_safety import safe_image_url, safe_multiline, safe_text
 
 logger = logging.getLogger(__name__)
 
+MAX_FILES = 10  # photos, and the same number of voice notes
+MAX_TOTAL_MB = 60  # all attachments of one message; Gemini accepts about 100MB per request
+
 st.set_page_config(
     page_title="ReflectPulse - Reflective Journal",
     page_icon="🔮",
@@ -92,6 +95,32 @@ def open_reflection(entry: dict):
     st.session_state.chat_history = load_transcript(entry)
     st.session_state.active_entry = entry
 
+def attachment_problem(photos: list, voice_notes: list) -> str:
+    """Why these attachments can't be sent, or "" if they can."""
+    if len(photos) > MAX_FILES or len(voice_notes) > MAX_FILES:
+        return f"Please attach at most {MAX_FILES} photos and {MAX_FILES} voice notes."
+    if sum(f.size for f in photos + voice_notes) > MAX_TOTAL_MB * 1024 * 1024:
+        return f"Your attachments are larger than {MAX_TOTAL_MB}MB in total. Please remove some."
+    return ""
+
+@st.dialog("Delete all your data?")
+def confirm_delete_all():
+    st.write("This permanently deletes every saved reflection. It can't be undone.")
+    typed = st.text_input("Type DELETE to confirm", key="delete_all_text")
+    if st.button("Delete everything", key="delete_all_confirm_btn", type="primary", width="stretch"):
+        if typed.strip() != "DELETE":
+            st.warning("Type DELETE in capital letters to confirm.")
+            return
+        try:
+            firestore_service.delete_all_entries(user_id)
+        except Exception:
+            logger.exception("Delete all data error")
+            st.error("We couldn't delete everything. Please try again in a moment.")
+            return
+        reset_conversation()
+        st.toast("All your reflections were deleted.")
+        st.rerun()
+
 @st.dialog("Delete this reflection?")
 def confirm_delete(entry: dict):
     st.write("This can't be undone.")
@@ -165,6 +194,13 @@ with st.sidebar:
             else:
                 st.info("Write a thought first.")
 
+    with st.expander("🔒 Privacy & data"):
+        st.caption(
+            "Your writing, photos and voice notes are sent to Google's Gemini API to create replies and insights. "
+            "ReflectPulse saves your conversation text and insights, but not the photos or voice notes themselves."
+        )
+        delete_all_clicked = st.button("Delete all my data", key="delete_all_btn", width="stretch")
+
     picture_src = safe_image_url(user["picture"])
     avatar = (
         f'<img src="{picture_src}" class="rp-avatar" alt="">'
@@ -185,6 +221,8 @@ with st.sidebar:
 
 if pending_delete:
     confirm_delete(pending_delete)
+elif delete_all_clicked:
+    confirm_delete_all()
 
 # --- Top bar ---
 col_bar, col_theme = st.columns([3.8, 1.2], vertical_alignment="center", gap="small")
@@ -229,12 +267,12 @@ with tab_journal:
             photos = st.file_uploader(
                 "Photos", type=["jpg", "jpeg", "png", "heic", "heif", "webp", "gif", "bmp"],
                 accept_multiple_files=True, key=f"photo_upl_{upload_key}",
-            )[:10]
+            )
             voice_notes = st.file_uploader(
                 "Voice notes", type=["wav", "mp3", "m4a", "mp4", "aac", "ogg", "flac", "webm"],
                 accept_multiple_files=True, key=f"voice_upl_{upload_key}",
-            )[:10]
-            st.caption("Up to 10 photos and 10 voice notes, 200MB each.")
+            )
+            st.caption(f"Up to {MAX_FILES} photos and {MAX_FILES} voice notes, {MAX_TOTAL_MB}MB in total.")
             for voice_note in voice_notes:
                 st.audio(voice_note)
             for photo in photos:
@@ -247,6 +285,9 @@ with tab_journal:
     attached = [f"📷 {len(photos)} photo(s)"] * bool(photos) + [f"🎙️ {len(voice_notes)} voice note(s)"] * bool(voice_notes)
     if attached:
         st.caption("Attached: " + ", ".join(attached))
+    attachments_error = attachment_problem(photos, voice_notes)
+    if attachments_error:
+        st.warning(attachments_error)
 
     # If the last reply failed, say so and offer a retry. The user's message is kept.
     retry_clicked = False
@@ -274,6 +315,8 @@ with tab_journal:
                 placeholder = st.empty()
                 placeholder.markdown("*Thinking…*")
                 try:
+                    if attachments_error:
+                        raise AIServiceError(attachments_error)
                     reply = gemini_service.send_chat_message(
                         st.session_state.chat_session,
                         "\n\n".join(unanswered),
@@ -318,6 +361,8 @@ with tab_journal:
 
             if not (has_text or has_audio or has_image):
                 st.info("Share a thought, voice note, or photo before saving.")
+            elif attachments_error:
+                st.info("Your reflection isn't saved yet. Remove some attachments and try again.")
             else:
                 with st.spinner("Analyzing and saving your reflection…"):
                     try:

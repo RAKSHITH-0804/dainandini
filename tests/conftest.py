@@ -20,6 +20,8 @@ with patch("google.cloud.secretmanager.SecretManagerServiceClient", side_effect=
 
 from streamlit.testing.v1 import AppTest
 
+gs.client = None  # a real key may be configured locally; tests must never use it
+
 XSS = "<img src=x onerror=alert(1)>"
 
 ENTRY = {
