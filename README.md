@@ -107,6 +107,7 @@ The tests use fakes, so they never contact Gemini or Firestore. GitHub runs them
 | `entries.py`, `entry_list.py`, `analytics.py` | Reading, searching, listing and counting saved entries. |
 | `auth.py` | Login page, sign-in and sign-out. |
 | `gemini_service.py` | Gemini calls, time limits and the fallback model. |
+| `helplines.py` | The crisis helplines shown on screen. |
 | `prompts.py` | Everything Gemini is told, including the crisis instructions. |
 | `firestore_service.py` | Saves, loads, updates and deletes reflections. |
 | `demo.py` | Made-up entries and sample replies for the demo. |
@@ -136,7 +137,7 @@ Each reflection is stored at `users/{Google user ID}/journals/{entry ID}`. Older
 - An unsaved conversation is lost when the page is refreshed or the connection to the server is reset.
 - If Gemini is unavailable, a reflection is saved without AI insights. Save it again later to add them.
 - Photos and voice notes show in the conversation only until you leave it.
-- Crisis guidance depends on Gemini following its instructions. It is not a guaranteed safety check.
+- The writing screens always show crisis helplines for India and the US, and the full list appears when Gemini can't reply. The app doesn't detect a crisis by itself: advice inside a reply still depends on Gemini following its instructions.
 - If the browser doesn't report a time zone, `Asia/Kolkata` is used.
 
 ## How this was built

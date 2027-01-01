@@ -7,6 +7,7 @@ import config
 import conversation
 import demo
 import dialogs
+import helplines
 from conversation import AUDIO_TYPES, MAX_TOTAL_MB, PHOTO_TYPES
 from theme import theme_logo
 from ui_safety import safe_text
@@ -25,7 +26,8 @@ def _composer(placeholder: str, large: bool = False):
         if large:
             st.chat_input("Writing is off in this demo", key="demo_message", height=90, disabled=True)
         else:
-            demo.note()
+            with st.bottom:
+                demo.note()
         return
     state = st.session_state
     if state.get("attachment_error"):
@@ -62,6 +64,7 @@ def _welcome(first_name: str, today: date):
                     dialogs.open_entry(demo.entry_for_chip(i, today))
     limits = "" if config.DEMO_MODE else f"{LIMITS} · "
     st.markdown(f'<div class="dn-footer">{limits}For reflection only, not medical advice.</div>', unsafe_allow_html=True)
+    helplines.show_line()
 
 
 def _show_files(files: list):
@@ -99,6 +102,7 @@ def _thread():
             st.rerun()
         if state.chat_error:
             st.warning(f"{state.chat_error} Your message is still here.")
+            helplines.show_box()
             with st.container(horizontal=True):
                 retry = st.button("Try again", key="chat_retry_btn", icon=":material/refresh:")
                 without_files = conversation.has_unanswered_files() and st.button(
@@ -110,6 +114,8 @@ def _thread():
                 state.chat_error = None
                 st.rerun()
     _composer("Write a reply…")  # outside any container, so Streamlit keeps it at the bottom
+    with st.bottom:
+        helplines.show_line()
 
 
 def render(first_name: str, today: date):
