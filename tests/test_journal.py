@@ -13,7 +13,7 @@ ANALYSIS = gs.ReflectionResponse(
 
 def save(at, analysis=ANALYSIS):
     with patch.object(gs, "analyze_reflection", return_value=analysis):
-        next(b for b in at.button if "Synthesize" in b.label).click().run()
+        next(b for b in at.button if "Analyze" in b.label).click().run()
 
 
 def reopen(app):

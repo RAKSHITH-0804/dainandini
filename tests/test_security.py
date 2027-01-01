@@ -123,7 +123,7 @@ def test_failed_chat_keeps_message_and_retry_works(app):
 
 
 def save(at):
-    next(b for b in at.button if "Synthesize" in b.label).click().run()
+    next(b for b in at.button if "Analyze" in b.label).click().run()
 
 
 def test_failed_analysis_saves_nothing(app):
@@ -190,3 +190,18 @@ def test_sign_out_clears_session_and_cookie():
         auth.logout_user()
     assert not fake.session_state
     fake.logout.assert_called_once()
+
+
+@pytest.mark.parametrize("signed_in, has_entries", [(True, True), (True, False), (False, False)])
+def test_html_blocks_have_no_blank_lines(app, signed_in, has_entries):
+    """A blank line ends an HTML block in Markdown, and the rest shows up as code."""
+    app.at.session_state["authenticated"] = signed_in
+    if not has_entries:
+        app.entries.clear()
+    app.at.run()
+    assert not app.at.exception
+    for block in html_of(app.at).split("\n\n"):
+        assert block.count("<div") == block.count("</div>")
+    for m in app.at.markdown:
+        if m.allow_html:
+            assert all(line.strip() for line in m.value.strip().splitlines())

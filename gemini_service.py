@@ -365,7 +365,7 @@ def analyze_reflection(
         elif audio_bytes:
             contents.append(types.Part.from_bytes(data=audio_bytes, mime_type=audio_mime_type))
 
-        hint_prompt = f"User indicated location/context preference: '{context_hint}'." if (context_hint and context_hint != "Auto-detect via AI") else "Infer the location/context from the text, photo, and voice tone."
+        hint_prompt = f"User indicated location/context preference: '{context_hint}'." if context_hint else "Infer the location/context from the text, photo, and voice tone."
 
         prompt = f"""
         Analyze the following journal entry, conversation transcript, and any attached multimodal media (voice recording, photo).
