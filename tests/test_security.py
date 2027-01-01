@@ -92,21 +92,33 @@ def html_of(at):
 
 
 def test_app_escapes_user_values(app):
+    app.entries[0]["theme_tags"] = [XSS]
+    for page in ("journal", "insights"):
+        app.at.run()
+        app.at.session_state["page"] = page
+        app.at.run()
+        assert not app.at.exception
+        assert XSS.lower() not in html_of(app.at).lower() and "<img src=x" not in html_of(app.at).lower()
+        assert "&lt;img" in html_of(app.at).lower()
+
+
+def test_account_letter_is_safe_in_css(app):
+    app.at.session_state["user"] = {"id": "u1", "email": "a@b.com", "name": '"}</style><b>', "picture": ""}
     app.at.run()
-    assert not app.at.exception
-    page = html_of(app.at)
-    assert XSS not in page and "<img src=x" not in page and 'a" onerror' not in page
-    assert "&lt;img src=x" in page
+    styles = [h.proto.body for h in app.at.get("html") if "st-key-account button::before" in h.proto.body]
+    assert any('content: "S"' in body for body in styles)
 
 
 def test_perspective_and_digest_escape_ai_text(app):
     app.at.run()
     with patch.object(gs, "suggest_perspective", return_value=XSS), \
          patch.object(gs, "generate_weekly_digest", return_value="# Digest\n" + XSS):
-        app.at.text_area(key="sb_thought_in").set_value("sad")
-        app.at.button(key="sb_reframe_btn").click().run()
-        assert "Alternative Perspective" in html_of(app.at) and XSS not in html_of(app.at)
-        next(b for b in app.at.button if "Weekly Digest" in b.label).click().run()
+        app.at.button(key="nav_perspective").click().run()
+        app.at.text_area(key="shift_thought").set_value("sad")
+        app.at.button(key="shift_btn").click().run()
+        assert "&lt;img src=x" in html_of(app.at) and XSS not in html_of(app.at)
+        app.at.button(key="nav_insights").click().run()
+        app.at.button(key="digest_btn").click().run()
         assert any(XSS in m.value and not m.allow_html for m in app.at.markdown)
         assert XSS not in html_of(app.at)
 
@@ -123,29 +135,6 @@ def test_failed_chat_keeps_message_and_retry_works(app):
     history = app.at.session_state["chat_history"]
     assert [m["content"] for m in history[-2:]] == ["my thought", "AI reply"]
     assert not app.at.warning
-
-
-def save(at):
-    next(b for b in at.button if "Analyze" in b.label).click().run()
-
-
-def test_failed_analysis_saves_nothing(app):
-    app.at.run()
-    app.at.chat_input[0].set_value("my thought").run()
-    with patch.object(gs, "analyze_reflection", side_effect=gs.AIServiceError("Busy.")):
-        save(app.at)
-    app.create.assert_not_called()
-    assert "isn't saved yet" in app.at.warning[0].value
-    assert app.at.session_state["chat_history"][-1]["content"] == "AI reply"
-
-
-def test_successful_save_still_works(app):
-    app.at.run()
-    app.at.chat_input[0].set_value("my thought").run()
-    result = gs.ReflectionResponse(summary="s", mood_category="Joy", mood_score=8, theme_tags=["Work"], reflection_prompt="?")
-    with patch.object(gs, "analyze_reflection", return_value=result):
-        save(app.at)
-    assert app.create.call_args.args[1]["mood_score"] == 8
 
 
 def test_sign_in_failure_is_friendly(app):

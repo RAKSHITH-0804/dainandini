@@ -49,14 +49,13 @@ def test_text_is_readable(slug):
 
 def test_choosing_a_theme_sticks_and_css_is_injected_once(app):
     app.at.run()
-    app.at.button(key="theme_btn").click()
+    # AppTest reruns the whole page, not only the dialog, so press both buttons at once
     app.at.button(key="theme_btn").click().run()
     app.at.button(key="theme_btn").click()
     app.at.button(key="theme_night").click().run()
     for _ in range(2):
-        styles = [h for h in app.at.get("html") if "<style>" in h.proto.body]
-        assert sum("--dn-page" in s.proto.body for s in styles) == 1
-        assert "--dn-page: #1c1e2a" in styles[0].proto.body
+        styles = [h.proto.body for h in app.at.get("html") if "--dn-page:" in h.proto.body]
+        assert len(styles) == 1 and "--dn-page: #1c1e2a" in styles[0]
         app.at.run()
     assert app.at.session_state["theme"] == "night"
 

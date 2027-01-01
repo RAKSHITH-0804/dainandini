@@ -63,6 +63,12 @@ def sync_google_user() -> bool:
     st.session_state.authenticated = True
     return True
 
+def first_name(user: dict) -> str:
+    """The name to greet the user with, without a title such as "Dr"."""
+    titles = {"dr", "mr", "mrs", "ms", "prof"}
+    names = [part for part in user["name"].split() if part.lower().rstrip(".") not in titles]
+    return names[0] if names else user["name"].strip() or "friend"
+
 def set_authenticated_user(email: str, name: str = None, picture: str = None, user_id: str = None):
     """Create a local session without Google. Used only by the dev sandbox login."""
     clean_email = email.lower().strip()

@@ -38,8 +38,8 @@ def app():
     chat = MagicMock()
     chat.send_message.return_value = SimpleNamespace(text="AI reply")
     with patch.object(firestore_service, "get_journal_entries", return_value=entries), \
-         patch.object(theme, "remember_theme"), \
-         patch.object(firestore_service, "create_journal_entry") as create, \
+         patch.object(theme, "sync_browser"), \
+         patch.object(firestore_service, "create_journal_entry", return_value="new1") as create, \
          patch.object(firestore_service, "update_journal_entry", return_value=True) as update, \
          patch.object(firestore_service, "delete_journal_entry", return_value=True) as delete, \
          patch.object(gs, "create_chat_session", return_value=chat) as create_chat:

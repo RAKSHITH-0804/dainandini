@@ -1,6 +1,6 @@
 """Time zones, streaks and the sign-in result message."""
 import asyncio
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
@@ -9,9 +9,9 @@ import pytest
 
 import analytics
 import auth
+import entries
 import time_utils
 from main import SignInResultMiddleware
-from theme import DEFAULT_THEME
 
 IST = ZoneInfo("Asia/Kolkata")
 LATE_UTC = datetime(2026, 9, 5, 20, 0, tzinfo=timezone.utc)  # 01:30 on 6 Sep in India
@@ -34,16 +34,20 @@ def test_to_local():
     assert time_utils.to_local("nonsense", IST) is None and time_utils.to_local(None, IST) is None
 
 
-def test_streaks_count_local_days():
-    today = datetime.now(IST).replace(hour=1)  # still "yesterday" in UTC
-    entries = [{"created_at": (today - timedelta(days=d)).astimezone(timezone.utc)} for d in (0, 1, 4, 5, 6)]
-    assert analytics.calculate_journal_streaks(entries, IST) == (2, 3)
-    assert analytics.calculate_journal_streaks([], IST) == (0, 0)
+def test_streaks():
+    today = date(2026, 9, 6)
+    days = {today - timedelta(days=d) for d in (0, 1, 4, 5, 6)}
+    assert analytics.streaks(days, today) == (2, 3)
+    assert analytics.streaks(days - {today}, today) == (1, 3)  # today isn't over yet
+    assert analytics.streaks({today - timedelta(days=5)}, today) == (0, 1)
+    assert analytics.streaks(set(), today) == (0, 0)
 
 
-def test_mood_chart_uses_local_time():
-    fig = analytics.generate_mood_trend_chart([{"created_at": LATE_UTC, "mood_score": 5}], IST, DEFAULT_THEME)
-    assert str(fig.data[0].x[0]).startswith("2026-09-06 01:30")
+def test_entries_belong_to_the_local_or_chosen_day():
+    assert entries.entry_day({"created_at": LATE_UTC}, IST) == date(2026, 9, 6)
+    assert entries.entry_day({"created_at": LATE_UTC, "entry_date": "2026-08-01"}, IST) == date(2026, 8, 1)
+    assert entries.entry_day({"created_at": LATE_UTC, "entry_date": None}, IST) == date(2026, 9, 6)
+    assert entries.entry_day({}, IST) is None
 
 
 def callback(query, cookie=None, path="/oauth2callback"):
