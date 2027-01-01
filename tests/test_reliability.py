@@ -18,6 +18,7 @@ import config
 import conversation
 import firestore_service
 import gemini_service as gs
+import prompts
 from conftest import ROOT
 
 
@@ -57,7 +58,7 @@ def test_time_limits_are_longer_with_files():
         gs.send_chat_message(chat, "a", audio_files=[(b"x", "audio/wav")])
     assert [limits(c) for c in client.models.generate_content.call_args_list] == [(15000, 1), (60000, 1)]
     assert [limits(c) for c in chat.send_message.call_args_list] == [(15000, 1), (60000, 1)]
-    assert chat.send_message.call_args.kwargs["config"].system_instruction == gs.SECURITY_CONSTITUTION
+    assert chat.send_message.call_args.kwargs["config"].system_instruction == prompts.CHAT_INSTRUCTION
 
 
 def test_slow_gemini_really_times_out(monkeypatch):

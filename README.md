@@ -1,10 +1,24 @@
 # Dainandini
 
+[![Tests](https://github.com/RAKSHITH-0804/dainandini/actions/workflows/tests.yml/badge.svg)](https://github.com/RAKSHITH-0804/dainandini/actions/workflows/tests.yml)
+
 **[Try the live demo](https://dainandini.streamlit.app)**. It's read-only, with made-up entries and no sign-in.
 
 Dainandini is an AI journal. Write, speak or share a photo, talk your day through with Gemini, and save the conversation as a reflection. Over time it shows your moods, themes and streaks.
 
 It is for reflection only. It is not medical advice and not an emergency service.
+
+## Screenshots
+
+These show the demo, so every entry is made up.
+
+![A saved conversation with sample replies](docs/conversation.webp)
+
+| Insights | Calendar |
+| --- | --- |
+| ![Insights page with streaks, a mood chart and recurring themes](docs/insights.webp) | ![Calendar with mood faces on days that have entries](docs/calendar.webp) |
+
+<img src="docs/phone-midnight.webp" alt="New reflection on a phone in the Midnight theme" width="260">
 
 ## What it does
 
@@ -74,12 +88,12 @@ Git ignores `.env`, `secrets.toml` and the service account key. Never commit the
 .\venv\Scripts\python.exe -m pytest tests
 ```
 
-The tests use fakes, so they never contact Gemini or Firestore.
+The tests use fakes, so they never contact Gemini or Firestore. GitHub runs them on every push to `master` and on pull requests.
 
 ## Deploy
 
 - **Demo, on Streamlit Community Cloud:** the live demo runs from branch `master` with main file `main.py` and Python 3.14. Its only secret is `DEMO_MODE = true`. Never put real keys there.
-- **Full app, on Google Cloud Run:** follow [DEPLOY.md](DEPLOY.md).
+- **Full app, on Google Cloud Run:** follow [DEPLOY.md](DEPLOY.md). **The Cloud Run steps and the Docker build have not been tested for this version.**
 
 ## Code
 
@@ -92,7 +106,8 @@ The tests use fakes, so they never contact Gemini or Firestore.
 | `conversation.py` | The open conversation: messages, attachments, replies and saving. |
 | `entries.py`, `entry_list.py`, `analytics.py` | Reading, searching, listing and counting saved entries. |
 | `auth.py` | Login page, sign-in and sign-out. |
-| `gemini_service.py` | Prompts, crisis instructions, Gemini calls, time limits and the fallback model. |
+| `gemini_service.py` | Gemini calls, time limits and the fallback model. |
+| `prompts.py` | Everything Gemini is told, including the crisis instructions. |
 | `firestore_service.py` | Saves, loads, updates and deletes reflections. |
 | `demo.py` | Made-up entries and sample replies for the demo. |
 | `theme.py`, `brand.py` | Theme colours, all CSS, logo and mood faces. Images are in `assets/`. |

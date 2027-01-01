@@ -13,7 +13,6 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(
 logger = logging.getLogger(__name__)
 
 
-
 def is_demo_mode():
     """True if DEMO_MODE is on, in the environment or at the top of the Streamlit secrets."""
     value = os.environ.get("DEMO_MODE")
