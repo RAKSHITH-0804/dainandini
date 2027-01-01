@@ -76,3 +76,6 @@ Testing/
 *.pdf
 *prompt*.md
 *prompt*.txt
+
+# Demo video and its raw recordings
+videos/
