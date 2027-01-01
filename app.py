@@ -78,5 +78,7 @@ elif state.page == "calendar":
 else:
     journal.render(auth.first_name(state.user), today)
 
+if config.DEMO_MODE:
+    dialogs.welcome_to_demo()
 dialogs.show_requested(entries, today, tz)  # last, because any screen can ask for a dialog
 sync_browser()

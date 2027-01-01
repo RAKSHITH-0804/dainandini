@@ -8,15 +8,24 @@ from typing import Any, Dict, List
 
 import streamlit as st
 
-USER = {"id": "demo", "name": "Asha", "email": "Made-up person for the demo"}
+USER = {"id": "demo", "name": "Rakshith", "email": "Made-up entries for the demo"}
 BANNER = "Demo: made-up entries and sample replies. You can look around, but not write or save."
 NOTE = "Read-only demo. Not medical advice."
 SAMPLE = '<span class="dn-sample">Sample</span>'
 
+WHY_TITLE = "Why this is a demo"
+WHY = """
+Dainandini is a private journal, so this public link uses made-up entries and sample replies. Running it openly \
+would need paid hosting and AI usage, and stronger privacy safeguards for real users' data. The full app has \
+Google sign-in, Firestore storage and live Gemini replies. I can show it in a live walkthrough.
+"""
+GITHUB = "https://github.com/RAKSHITH-0804/dainandini"
+LINKEDIN = "https://www.linkedin.com/in/rakshith-on"
+
 ABOUT = """
 This is a read-only demo.
 
-- The person, entries, moods and insights are made up.
+- The entries, moods and insights are made up.
 - Replies marked **Sample** were written for the demo. They don't come from an AI model.
 - There is no sign-in, and you can't write, upload, save or delete anything.
 - Your theme choice is remembered in a cookie in this browser.

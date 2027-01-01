@@ -36,7 +36,7 @@ def show_requested(entries: list, today: date, tz):
         search_dialog(entries, tz)
     elif name:
         {"theme": theme_dialog, "settings": settings_dialog, "delete": delete_dialog,
-         "delete_all": delete_all_dialog, "leave": leave_dialog}[name](**details)
+         "delete_all": delete_all_dialog, "leave": leave_dialog, "why_demo": why_demo_dialog}[name](**details)
 
 
 def _user_id() -> str:
@@ -216,4 +216,23 @@ def delete_all_dialog():
         for leftover in ("digest", "shift"):
             st.session_state.pop(leftover, None)
         st.session_state.toast = "All your reflections were deleted"
+        st.rerun()
+
+
+# --- Public demo ---
+
+def welcome_to_demo():
+    """Explain the demo once per visit. The top bar has a button to read it again."""
+    if "demo_explained" not in st.session_state:
+        st.session_state.demo_explained = True
+        request("why_demo")
+
+
+@st.dialog(demo.WHY_TITLE)
+def why_demo_dialog():
+    st.markdown(demo.WHY)
+    with st.container(horizontal=True, key="why_demo_links"):
+        st.link_button("GitHub", demo.GITHUB, icon=":material/code:")
+        st.link_button("LinkedIn", demo.LINKEDIN, icon=":material/person:")
+    if st.button("View demo", key="view_demo_btn", type="primary", width="stretch"):
         st.rerun()

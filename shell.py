@@ -66,6 +66,8 @@ def top_bar():
     with st.container(key="topbar", horizontal=True, vertical_alignment="center"):
         with st.container(key="topbar_title"):
             st.text(title if on_journal else PAGES[state.page][0])
+        if config.DEMO_MODE and st.button("About this demo", key="about_demo_btn", icon=":material/info:", type="tertiary"):
+            dialogs.request("why_demo")
         if st.button("Theme", key="theme_btn", icon=":material/palette:", type="tertiary"):
             dialogs.request("theme")
         if not on_journal:

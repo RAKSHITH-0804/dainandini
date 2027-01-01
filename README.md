@@ -124,6 +124,10 @@ Each reflection is stored at `users/{Google user ID}/journals/{entry ID}`. Older
 - Crisis guidance depends on Gemini following its instructions. It is not a guaranteed safety check.
 - If the browser doesn't report a time zone, `Asia/Kolkata` is used.
 
+## How this was built
+
+Built by Rakshith with AI assistance (Claude Code). I shaped the idea, chose the name, created the HTML designs, made the product decisions, tested the app and deployed it.
+
 ## Earlier name
 
 The app used to be called ReflectPulse. Some Google Cloud names still use `reflectpulse`, because renaming them would break running services.
