@@ -1,6 +1,6 @@
 # Deploy Dainandini to Cloud Run
 
-The service, secrets and service account keep the name `reflectpulse` from before the app was renamed.
+The Cloud Run service, its service account and the `reflectpulse-secrets-toml` secret keep the old name `reflectpulse`. Renaming them would create new ones instead of updating yours.
 
 Run these in PowerShell, in the project folder. Cloud Run, Cloud Build, Artifact Registry and Secret Manager can cost money, so set a budget alert first. An open browser tab keeps an instance running and billed.
 
@@ -38,15 +38,15 @@ In the Google Cloud Console, under **APIs & Services**:
 Make a live copy of the sign-in settings **outside** the project folder:
 
 ```powershell
-Copy-Item .streamlit\secrets.toml.example $HOME\reflectpulse-live.toml
-notepad $HOME\reflectpulse-live.toml
+Copy-Item .streamlit\secrets.toml.example $HOME\dainandini-live.toml
+notepad $HOME\dainandini-live.toml
 ```
 
 Fill in the client ID and client secret. Set `redirect_uri` to `URL/oauth2callback`, exactly as in step 2. Use a **new** `cookie_secret`, not your local one. Then store it and delete the copy:
 
 ```powershell
-gcloud secrets create reflectpulse-secrets-toml --data-file="$HOME\reflectpulse-live.toml"
-Remove-Item $HOME\reflectpulse-live.toml
+gcloud secrets create reflectpulse-secrets-toml --data-file="$HOME\dainandini-live.toml"
+Remove-Item $HOME\dainandini-live.toml
 ```
 
 Copy your Gemini key to the clipboard, then run:
