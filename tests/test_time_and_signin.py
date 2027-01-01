@@ -11,6 +11,7 @@ import analytics
 import auth
 import time_utils
 from main import SignInResultMiddleware
+from theme import DEFAULT_THEME
 
 IST = ZoneInfo("Asia/Kolkata")
 LATE_UTC = datetime(2026, 9, 5, 20, 0, tzinfo=timezone.utc)  # 01:30 on 6 Sep in India
@@ -41,8 +42,8 @@ def test_streaks_count_local_days():
 
 
 def test_mood_chart_uses_local_time():
-    fig = analytics.generate_mood_trend_chart([{"created_at": LATE_UTC, "mood_score": 5}], IST)
-    assert str(fig.data[0].x[0]).startswith("2026-09-06T01:30")
+    fig = analytics.generate_mood_trend_chart([{"created_at": LATE_UTC, "mood_score": 5}], IST, DEFAULT_THEME)
+    assert str(fig.data[0].x[0]).startswith("2026-09-06 01:30")
 
 
 def callback(query, cookie=None, path="/oauth2callback"):

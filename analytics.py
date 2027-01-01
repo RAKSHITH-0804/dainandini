@@ -1,9 +1,10 @@
-import pandas as pd
-import plotly.express as px
-import plotly.graph_objects as go
+from collections import Counter
 from datetime import datetime, timedelta, tzinfo
-from typing import List, Dict, Any, Tuple
+from typing import Any, Dict, List, Tuple
 
+import plotly.graph_objects as go
+
+from theme import THEMES
 from time_utils import to_local
 
 # --- Streak Metrics Calculator ---
@@ -58,200 +59,76 @@ def calculate_journal_streaks(entries: List[Dict[str, Any]], tz: tzinfo) -> Tupl
 
     return current_streak, max_streak
 
-# --- Visualizations with Dynamic Theme Adaptation ---
+# --- Charts ---
 
-def get_chart_theme_tokens(theme: str) -> Dict[str, Any]:
-    """
-    Returns color and typography parameters matching the active UI theme.
-    Exclusively supports '🍂 Warm Charcoal & Amber' (default) and '🔥 Obsidian Flame'.
-    """
-    if "Obsidian" in theme or "Flame" in theme:
-        return {
-            "font_color": "#F5F5F7",
-            "title_color": "#F5F5F7",
-            "font_family": "Playfair Display, Georgia, serif",
-            "tick_color": "#A1A1AA",
-            "grid_color": "rgba(255, 76, 0, 0.12)",
-            "line_color": "#FF4C00",
-            "marker_color": "#FF7A33",
-            "bar_scale": px.colors.sequential.Sunsetdark,
-            "paper_bg": "rgba(0, 0, 0, 0)",
-            "plot_bg": "rgba(0, 0, 0, 0)"
-        }
-    else:  # 🍂 Warm Charcoal & Amber (Default)
-        return {
-            "font_color": "#EAE3D8",
-            "title_color": "#EAE3D8",
-            "font_family": "Roboto, sans-serif",
-            "tick_color": "#B0A695",
-            "grid_color": "#443A2E",
-            "line_color": "#E8B25C",
-            "marker_color": "#C9852F",
-            "bar_scale": px.colors.sequential.YlOrBr,
-            "paper_bg": "#2A2420",
-            "plot_bg": "#2A2420"
-        }
+def _style(fig: go.Figure, theme: str, title: str) -> go.Figure:
+    """Apply the app theme's colours and fonts to a chart."""
+    colors = THEMES[theme]
+    axis = dict(gridcolor=colors["border"], linecolor=colors["border"], zeroline=False,
+                tickfont=dict(color=colors["text-muted"]), title_font=dict(color=colors["text-muted"]))
+    fig.update_layout(
+        title=dict(text=title, x=0.03, font=dict(size=17, color=colors["text"], family=colors["font-heading"])),
+        font=dict(color=colors["text"], family=colors["font-body"]),
+        paper_bgcolor=colors["surface-raised"],
+        plot_bgcolor=colors["surface-raised"],
+        hoverlabel=dict(bgcolor=colors["surface-high"], font_color=colors["text"], bordercolor=colors["border"]),
+        margin=dict(l=20, r=20, t=50, b=20),
+        height=360,
+    )
+    fig.update_xaxes(automargin=True, **axis)
+    fig.update_yaxes(automargin=True, **axis)
+    return fig
 
-def generate_mood_trend_chart(entries: List[Dict[str, Any]], tz: tzinfo, theme: str = "🍂 Warm Charcoal & Amber") -> go.Figure:
-    """
-    Generates a Plotly line chart representing user mood over time, dynamically themed.
-    """
-    tokens = get_chart_theme_tokens(theme)
+def _empty_chart(theme: str, title: str, message: str) -> go.Figure:
+    fig = _style(go.Figure(), theme, title)
+    fig.add_annotation(text=message, xref="paper", yref="paper", x=0.5, y=0.5, showarrow=False,
+                       font=dict(size=14, color=THEMES[theme]["text-muted"]))
+    fig.update_xaxes(visible=False)
+    fig.update_yaxes(visible=False)
+    return fig
 
-    # Plotly has no time zones, so give it the user's local clock time
-    chart_data = []
+def generate_mood_trend_chart(entries: List[Dict[str, Any]], tz: tzinfo, theme: str) -> go.Figure:
+    """Line chart of mood scores over time, in the user's time zone."""
+    title = "Mood over time"
+    points = []
     for entry in entries:
         local = to_local(entry.get("created_at"), tz)
         if local:
-            chart_data.append({
-                "Date": local.replace(tzinfo=None),
-                "Mood Score": entry.get("mood_score", 5),
-                "Mood Category": entry.get("mood_category", "Neutral"),
-            })
+            # Plotly has no time zones, so give it the user's local clock time
+            points.append((local.replace(tzinfo=None), entry.get("mood_score", 5), entry.get("mood_category", "–")))
+    if not points:
+        return _empty_chart(theme, title, "Save a reflection to see your mood here.")
 
-    if not chart_data:
-        fig = go.Figure()
-        fig.update_layout(
-            paper_bgcolor=tokens["paper_bg"],
-            plot_bgcolor=tokens["plot_bg"],
-            xaxis={'visible': False},
-            yaxis={'visible': False},
-            annotations=[{
-                'text': 'No journal entry data available yet.',
-                'xref': 'paper', 'yref': 'paper',
-                'showarrow': False, 'font': {'size': 15, 'color': tokens['tick_color']}
-            }]
-        )
-        return fig
-
-    df = pd.DataFrame(chart_data).sort_values(by="Date")
-
-    # Draw Chart
-    fig = px.line(
-        df,
-        x="Date",
-        y="Mood Score",
-        text="Mood Category",
-        title="Mood Trajectory over Time",
-        labels={"Mood Score": "Mood Level (1-10)"},
-        markers=True
-    )
-
-    # Style line and markers
-    fig.update_traces(
-        line=dict(color=tokens["line_color"], width=3),
-        marker=dict(size=8, color=tokens["marker_color"], symbol="circle"),
-        textposition="top center",
-        hoverinfo="text",
-        hovertemplate="<b>Date:</b> %{x|%Y-%m-%d %H:%M}<br><b>Mood Score:</b> %{y}/10<br><b>Category:</b> %{text}<extra></extra>"
-    )
-
-    fig.update_layout(
-        paper_bgcolor=tokens["paper_bg"],
-        plot_bgcolor=tokens["plot_bg"],
-        font=dict(color=tokens["font_color"], family=tokens["font_family"]),
-        title_font=dict(size=18, color=tokens["title_color"], family=tokens["font_family"]),
-        xaxis=dict(
-            showgrid=True,
-            gridcolor=tokens["grid_color"],
-            tickfont=dict(color=tokens["tick_color"]),
-            linecolor=tokens["grid_color"]
-        ),
-        yaxis=dict(
-            showgrid=True,
-            gridcolor=tokens["grid_color"],
-            tickfont=dict(color=tokens["tick_color"]),
-            linecolor=tokens["grid_color"],
-            range=[0.5, 10.5],
-            dtick=1
-        ),
-        margin=dict(l=40, r=40, t=50, b=40)
-    )
-
+    points.sort(key=lambda point: point[0])
+    dates, scores, moods = zip(*points)
+    fig = go.Figure(go.Scatter(
+        x=dates, y=scores, text=moods, mode="lines+markers",
+        line=dict(color=THEMES[theme]["primary"], width=3),
+        marker=dict(size=8, color=THEMES[theme]["chart-marker"]),
+        hovertemplate="%{x|%d %b %Y, %H:%M}<br>%{text}: %{y}/10<extra></extra>",
+    ))
+    _style(fig, theme, title)
+    fig.update_yaxes(range=[0.5, 10.5], dtick=1, title_text="Mood (1–10)")
+    if dates[0].date() == dates[-1].date():
+        # One day only: show that day instead of fractions of a second
+        fig.update_xaxes(range=[dates[0].date(), dates[0].date() + timedelta(days=1)], tickformat="%H:%M\n%d %b")
     return fig
 
-def generate_theme_distribution_chart(entries: List[Dict[str, Any]], theme: str = "🍂 Warm Charcoal & Amber") -> go.Figure:
-    """
-    Generates a Plotly bar chart depicting reflection themes breakdown, dynamically themed.
-    """
-    tokens = get_chart_theme_tokens(theme)
-
-    if not entries:
-        fig = go.Figure()
-        fig.update_layout(
-            paper_bgcolor=tokens["paper_bg"],
-            plot_bgcolor=tokens["plot_bg"],
-            xaxis={'visible': False},
-            yaxis={'visible': False},
-            annotations=[{
-                'text': 'No themes found yet.',
-                'xref': 'paper', 'yref': 'paper',
-                'showarrow': False, 'font': {'size': 15, 'color': tokens['tick_color']}
-            }]
-        )
-        return fig
-
-    # Gather themes count
-    theme_counts = {}
-    for entry in entries:
-        tags = entry.get("theme_tags") or []
-        for tag in tags:
-            tag_clean = tag.strip().title()
-            if tag_clean:
-                theme_counts[tag_clean] = theme_counts.get(tag_clean, 0) + 1
-
-    if not theme_counts:
-        fig = go.Figure()
-        fig.update_layout(
-            paper_bgcolor=tokens["paper_bg"],
-            plot_bgcolor=tokens["plot_bg"],
-            annotations=[{
-                'text': 'Write entries to analyze themes.',
-                'xref': 'paper', 'yref': 'paper',
-                'showarrow': False, 'font': {'size': 15, 'color': tokens['tick_color']}
-            }]
-        )
-        return fig
-
-    # Convert to DataFrame
-    df = pd.DataFrame(list(theme_counts.items()), columns=["Theme", "Occurrences"])
-    df = df.sort_values(by="Occurrences", ascending=True)
-
-    # Draw Horizontal Bar Chart
-    fig = px.bar(
-        df,
-        x="Occurrences",
-        y="Theme",
-        orientation="h",
-        title="Journal Reflection Themes",
-        color="Occurrences",
-        color_continuous_scale=tokens["bar_scale"]
+def generate_theme_distribution_chart(entries: List[Dict[str, Any]], theme: str) -> go.Figure:
+    """Bar chart of the ten most common reflection themes."""
+    title = "Most common themes"
+    counts = Counter(
+        tag.strip().title() for entry in entries for tag in entry.get("theme_tags") or [] if tag.strip()
     )
+    if not counts:
+        return _empty_chart(theme, title, "Save a reflection to see your themes here.")
 
-    fig.update_traces(
-        marker_line_color=tokens["grid_color"],
-        marker_line_width=1,
-        opacity=0.88,
-        hovertemplate="<b>Theme:</b> %{y}<br><b>Occurrences:</b> %{x}<extra></extra>"
-    )
-
-    fig.update_layout(
-        paper_bgcolor=tokens["paper_bg"],
-        plot_bgcolor=tokens["plot_bg"],
-        font=dict(color=tokens["font_color"], family=tokens["font_family"]),
-        title_font=dict(size=18, color=tokens["title_color"], family=tokens["font_family"]),
-        coloraxis_showscale=False,
-        xaxis=dict(
-            showgrid=True,
-            gridcolor=tokens["grid_color"],
-            tickfont=dict(color=tokens["tick_color"]),
-            dtick=1
-        ),
-        yaxis=dict(
-            showgrid=False,
-            tickfont=dict(color=tokens["tick_color"])
-        ),
-        margin=dict(l=40, r=40, t=50, b=40)
-    )
-
+    names, totals = zip(*reversed(counts.most_common(10)))
+    fig = go.Figure(go.Bar(
+        x=totals, y=names, orientation="h",
+        marker=dict(color=THEMES[theme]["primary"]),
+        hovertemplate="%{y}: %{x}<extra></extra>",
+    ))
+    _style(fig, theme, title)
+    fig.update_xaxes(tickformat="d", nticks=6, rangemode="tozero", title_text="Reflections")
     return fig
