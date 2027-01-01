@@ -1,9 +1,9 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Multi-tenant isolation: Users can only read/write their own journals
+    // Only for direct Firebase client access. The app uses the Admin SDK, which bypasses these rules.
     match /users/{userId}/journals/{journalId} {
-      allow read, write, delete: if request.auth != null && request.auth.uid == userId;
+      allow read, write: if request.auth != null && request.auth.uid == userId;
     }
   }
 }

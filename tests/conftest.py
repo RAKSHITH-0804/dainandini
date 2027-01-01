@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT))
 with patch("google.cloud.secretmanager.SecretManagerServiceClient", side_effect=RuntimeError("offline")), \
      patch("firebase_admin.initialize_app"), \
      patch("firebase_admin.firestore.client", return_value=MagicMock()):
-    import auth  # noqa: F401
+    import auth  # noqa: F401 - loads config
     import firestore_service
     import gemini_service as gs
 
