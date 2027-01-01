@@ -57,6 +57,15 @@ def prepare_image_for_gemini(image_data: bytes, mime_type: str) -> tuple[bytes, 
         image.convert("RGB").save(jpeg_buffer, format="JPEG")
         return jpeg_buffer.getvalue(), "image/jpeg"
 
+def is_readable_image(image_data: bytes) -> bool:
+    """False for damaged or mislabelled photos, which would make every reply fail."""
+    try:
+        with Image.open(BytesIO(image_data)) as image:
+            image.verify()
+        return True
+    except Exception:
+        return False
+
 # --- Pydantic Schema for Structured AI Reflection ---
 
 class ReflectionResponse(BaseModel):
@@ -227,7 +236,7 @@ def send_chat_message(
         message_content = [message, *attachments] if attachments else message
     except Exception as e:
         _log_failure("Preparing chat attachments", e)
-        raise AIServiceError("One of your attachments couldn't be read. Please remove it and try again.") from e
+        raise AIServiceError("One of your attachments couldn't be read.") from e
 
     try:
         try:

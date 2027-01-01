@@ -58,7 +58,6 @@ def sync_google_user() -> bool:
         "id": sub,
         "email": email,
         "name": st.user.get("name") or email.split("@")[0].capitalize() or "Google User",
-        "picture": st.user.get("picture") or "",
     }
     st.session_state.authenticated = True
     return True
@@ -69,18 +68,13 @@ def first_name(user: dict) -> str:
     names = [part for part in user["name"].split() if part.lower().rstrip(".") not in titles]
     return names[0] if names else user["name"].strip() or "friend"
 
-def set_authenticated_user(email: str, name: str = None, picture: str = None, user_id: str = None):
+def set_authenticated_user(email: str, name: str):
     """Create a local session without Google. Used only by the dev sandbox login."""
-    clean_email = email.lower().strip()
-    clean_name = name or clean_email.split("@")[0].capitalize()
-    clean_id = user_id or f"goog_{clean_email.replace('@', '_').replace('.', '_')}"
-    
     st.session_state.authenticated = True
     st.session_state.user = {
-        "id": clean_id,
-        "email": clean_email,
-        "name": clean_name,
-        "picture": picture or ""
+        "id": f"goog_{email.replace('@', '_').replace('.', '_')}",
+        "email": email,
+        "name": name,
     }
 
 def logout_user():

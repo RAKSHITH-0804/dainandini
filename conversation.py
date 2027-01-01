@@ -58,6 +58,9 @@ def attachment_problem(files: list) -> str:
         return f"Please attach at most {MAX_FILES} photos and {MAX_FILES} voice notes."
     if sum(f.size for f in files) > MAX_TOTAL_MB * 1024 * 1024:
         return f"Your attachments are larger than {MAX_TOTAL_MB}MB in total. Please attach fewer or smaller files."
+    for file in files:
+        if not is_audio(file) and not gemini_service.is_readable_image(file.getvalue()):
+            return f"“{file.name}” couldn't be read as a photo. Please attach another one."
     return ""
 
 
@@ -102,6 +105,16 @@ def _unanswered() -> List[Dict[str, Any]]:
             break
         messages.insert(0, message)
     return messages
+
+
+def has_unanswered_files() -> bool:
+    return any(m.get("files") for m in _unanswered())
+
+
+def drop_unanswered_files():
+    """Keep the words of the unanswered messages but not their attachments."""
+    for message in _unanswered():
+        message.pop("files", None)
 
 
 def _files(messages: List[Dict[str, Any]], audio: bool) -> list:

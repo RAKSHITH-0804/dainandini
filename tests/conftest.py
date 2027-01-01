@@ -46,7 +46,7 @@ def app():
         at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30)
         at.session_state["authenticated"] = True
         at.session_state["user"] = {
-            "id": "u1", "email": XSS, "name": XSS, "picture": 'https://x.com/a" onerror="alert(1)',
+            "id": "u1", "email": XSS, "name": XSS,
         }
         yield SimpleNamespace(at=at, entries=entries, chat=chat, create=create, update=update,
                               delete=delete, create_chat=create_chat)

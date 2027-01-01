@@ -12,4 +12,4 @@ maxUploadSize = 20
 
 [client]
 toolbarMode = "minimal"
-showErrorDetails = false
+showErrorDetails = "none"

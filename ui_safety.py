@@ -3,7 +3,6 @@
 Use these for every dynamic value shown with `unsafe_allow_html=True`.
 """
 import html
-from urllib.parse import urlsplit
 
 
 def safe_text(value) -> str:
@@ -23,15 +22,3 @@ def safe_multiline(value) -> str:
         return ""
     lines = str(value).strip().splitlines()
     return "<br>".join(html.escape(line.strip(), quote=True) for line in lines)
-
-
-def safe_image_url(value) -> str:
-    """Return an escaped https image URL, or "" when it is not a valid one."""
-    url = str(value or "").strip()
-    try:
-        parts = urlsplit(url)
-    except ValueError:
-        return ""
-    if parts.scheme != "https" or not parts.netloc:
-        return ""
-    return html.escape(url, quote=True)

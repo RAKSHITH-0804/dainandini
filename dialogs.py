@@ -131,7 +131,7 @@ def save_dialog(today: date, tz):
                 st.warning("We couldn't save your reflection. Your conversation is still here; please try again.")
                 return
         state.toast = "Reflection saved" if analyzed else (
-            "Reflection saved without AI insights, because Gemini is unavailable. Save it again later to add them."
+            "Reflection saved without AI insights. Save it again later to add them."
         )
         st.rerun()
 
