@@ -1,6 +1,6 @@
 import os
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 import firebase_admin
 from firebase_admin import credentials, firestore
 from google.auth.exceptions import DefaultCredentialsError
@@ -75,8 +75,8 @@ def create_journal_entry(user_id: str, entry_data: dict) -> str:
         "perspective_note": perspective_val,
         "chat_transcript": chat_transcript_val,
         "user_id": user_id,  # Redundant verification field
-        "created_at": entry_data.get("created_at") or datetime.utcnow(),
-        "updated_at": datetime.utcnow()
+        "created_at": entry_data.get("created_at") or datetime.now(timezone.utc),
+        "updated_at": datetime.now(timezone.utc)
     }
 
     # Reference strictly under users/{user_id}/journals
@@ -112,7 +112,7 @@ def get_journal_entries(user_id: str):
         return entries
     except Exception as e:
         logger.error(f"Error fetching journal entries for user {user_id}: {e}")
-        return []
+        raise
 
 def get_journal_entry(user_id: str, entry_id: str):
     """
@@ -142,6 +142,7 @@ def get_journal_entry(user_id: str, entry_id: str):
 def update_journal_entry(user_id: str, entry_id: str, update_data: dict) -> bool:
     """
     Updates a journal entry, verifying tenant ownership.
+    Returns False only when the entry no longer exists; other problems raise.
     Path: users/{user_id}/journals/{entry_id}
     """
     verify_tenant_context(user_id)
@@ -162,17 +163,18 @@ def update_journal_entry(user_id: str, entry_id: str, update_data: dict) -> bool
             raise PermissionError("Security Exception: Access denied to modify other tenant's data.")
 
         # Update metadata
-        update_data["updated_at"] = datetime.utcnow()
+        update_data["updated_at"] = datetime.now(timezone.utc)
         doc_ref.update(update_data)
         logger.info(f"Journal entry {entry_id} updated for user {user_id}.")
         return True
     except Exception as e:
         logger.error(f"Error updating journal entry {entry_id} for user {user_id}: {e}")
-        return False
+        raise
 
 def delete_journal_entry(user_id: str, entry_id: str) -> bool:
     """
     Deletes a journal entry, verifying tenant ownership.
+    Returns False only when the entry no longer exists; other problems raise.
     Path: users/{user_id}/journals/{entry_id}
     """
     verify_tenant_context(user_id)
@@ -197,4 +199,4 @@ def delete_journal_entry(user_id: str, entry_id: str) -> bool:
         return True
     except Exception as e:
         logger.error(f"Error deleting journal entry {entry_id} for user {user_id}: {e}")
-        return False
+        raise

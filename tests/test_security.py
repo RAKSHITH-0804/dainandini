@@ -1,33 +1,15 @@
-"""Step 1 checks: crisis text, safe HTML, friendly errors, no invented analysis.
-
-Gemini and Firestore are faked, so no real service or secret is used.
-Run with: python -m pytest tests
-"""
-import os
-import sys
-from datetime import datetime, timezone
-from pathlib import Path
+"""Security checks: crisis text, safe HTML, friendly errors, no invented analysis."""
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
-
-# Keep module imports away from real Google services
-with patch("google.cloud.secretmanager.SecretManagerServiceClient", side_effect=RuntimeError("offline")), \
-     patch("firebase_admin.initialize_app"), \
-     patch("firebase_admin.firestore.client", return_value=MagicMock()):
-    import auth
-    import firestore_service
-    import gemini_service as gs
-
-from streamlit.testing.v1 import AppTest
+import auth
+import gemini_service as gs
+from conftest import XSS
 from ui_safety import safe_image_url, safe_multiline, safe_text
 
 SECRET = "SECRET-INTERNAL-DETAIL"
-XSS = "<img src=x onerror=alert(1)>"
 HISTORY = [{"role": "user", "content": "hello"}]
 
 
@@ -101,28 +83,6 @@ def test_dev_login_never_enabled_in_production(monkeypatch):
 
 
 # --- Whole-app checks ---
-
-ENTRY = {
-    "id": "e1", "title": "T", "mood_category": XSS, "mood_score": 5, "summary": "s",
-    "theme_tags": ["Work"], "created_at": datetime.now(timezone.utc),
-    "chat_transcript": [{"role": "model", "content": "hi"}, {"role": "user", "content": "yo"}],
-}
-
-
-@pytest.fixture
-def app():
-    chat = MagicMock()
-    chat.send_message.return_value = SimpleNamespace(text="AI reply")
-    with patch.object(firestore_service, "get_journal_entries", return_value=[dict(ENTRY)]), \
-         patch.object(firestore_service, "create_journal_entry") as create, \
-         patch.object(gs, "create_chat_session", return_value=chat):
-        at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30)
-        at.session_state["authenticated"] = True
-        at.session_state["user"] = {
-            "id": "u1", "email": XSS, "name": XSS, "picture": 'https://x.com/a" onerror="alert(1)',
-        }
-        yield SimpleNamespace(at=at, chat=chat, create=create)
-
 
 def html_of(at):
     return "\n".join(m.value for m in at.markdown if m.allow_html)

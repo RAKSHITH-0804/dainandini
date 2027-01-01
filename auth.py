@@ -19,6 +19,20 @@ def is_dev_login_enabled() -> bool:
     """The sandbox login is for local development only, never on Cloud Run."""
     return os.environ.get("APP_ENV", "").strip().lower() == "development" and not IS_PRODUCTION
 
+SIGN_IN_RESULT_MESSAGES = {
+    "cancelled": "Sign-in was cancelled. You can try again whenever you're ready.",
+    "failed": "We couldn't sign you in with Google. Please try again.",
+}
+
+def show_sign_in_result():
+    """Explain a cancelled or failed Google sign-in (reported by main.py)."""
+    if "signin" in st.query_params:
+        st.session_state.signin_result = st.query_params["signin"]
+        del st.query_params["signin"]  # so a refresh doesn't repeat it
+    message = SIGN_IN_RESULT_MESSAGES.get(st.session_state.get("signin_result"))
+    if message:
+        st.warning(message)
+
 def start_google_login():
     """Send the browser to Google. Setup problems are logged, not shown."""
     try:
@@ -582,6 +596,7 @@ def show_auth_ui():
             </div>
         """, unsafe_allow_html=True)
 
+        show_sign_in_result()
         if st.button("Sign In with Google Account", key="google_signin_btn", use_container_width=True, type="primary"):
             start_google_login()
 

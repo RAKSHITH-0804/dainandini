@@ -2,12 +2,13 @@ import logging
 import streamlit as st
 import re
 import pandas as pd
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import firestore_service
 import gemini_service
 import auth
 import analytics
 from gemini_service import AIServiceError
+from time_utils import to_local, user_timezone
 from ui_safety import safe_image_url, safe_multiline, safe_text
 
 logger = logging.getLogger(__name__)
@@ -1263,23 +1264,71 @@ def reset_conversation():
     """Clear the current chat so the next one starts empty."""
     st.session_state.chat_session = None
     st.session_state.chat_history = []
-    st.session_state.active_entry_id = None
+    st.session_state.active_entry = None
     st.session_state.chat_error = None
+    st.session_state.sent_audio = False
+    st.session_state.sent_image = False
+    st.session_state.uploader_key = st.session_state.get("uploader_key", 0) + 1
+
+def load_transcript(entry: dict) -> list:
+    """Messages of a saved reflection. Older entries only have plain text."""
+    transcript = entry.get("chat_transcript")
+    if transcript:
+        return [{"role": m["role"], "content": m["content"]} for m in transcript]
+
+    messages = []
+    for part in re.split(r'(?=(?:User|AI):\s)', entry.get("content") or ""):
+        part = part.strip()
+        if part.startswith("User:"):
+            messages.append({"role": "user", "content": part[len("User:"):].strip()})
+        elif part:
+            messages.append({"role": "model", "content": part.removeprefix("AI:").strip()})
+    return messages or [{"role": "model", "content": entry.get("summary") or "Reflection loaded."}]
+
+def open_reflection(entry: dict):
+    """Continue a saved reflection. The new Gemini chat is created from its history."""
+    reset_conversation()
+    st.session_state.chat_history = load_transcript(entry)
+    st.session_state.active_entry = entry
+
+@st.dialog("Delete this reflection?")
+def confirm_delete(entry: dict):
+    st.write("This can't be undone.")
+    st.text(entry.get("title") or "Reflection")
+    col_yes, col_no = st.columns(2)
+    if col_no.button("Keep it", key="delete_cancel_btn", width="stretch"):
+        st.rerun()
+    if col_yes.button("Delete", key="delete_confirm_btn", type="primary", width="stretch"):
+        try:
+            firestore_service.delete_journal_entry(user_id, entry["id"])
+        except Exception:
+            logger.exception("Delete reflection error")
+            st.error("We couldn't delete this reflection. Please try again in a moment.")
+            return
+        if (st.session_state.get("active_entry") or {}).get("id") == entry["id"]:
+            reset_conversation()
+        st.rerun()
 
 # Fetch strictly isolated tenant journal entries
-entries = firestore_service.get_journal_entries(user_id)
+try:
+    entries = firestore_service.get_journal_entries(user_id)
+except Exception:
+    logger.exception("Could not load reflections")
+    st.warning("We couldn't load your saved reflections right now. They are still stored; please refresh in a moment.")
+    entries = []
+user_tz = user_timezone()
 total_entries = len(entries)
-curr_streak, max_streak = analytics.calculate_journal_streaks(entries)
+curr_streak, max_streak = analytics.calculate_journal_streaks(entries, user_tz)
 
 # Determine recent mood for active state pill
 recent_mood = entries[0].get("mood_category", "Reflective") if entries else "Reflective"
 
 # --- Gemini-Style Sidebar Overhaul ---
+pending_delete = None
 with st.sidebar:
     # Top: Large Pill Button "+ New reflection"
     if st.button("＋ New reflection", key="gemini_new_entry_btn", use_container_width=True):
         reset_conversation()
-        st.session_state.uploader_key = st.session_state.get("uploader_key", 0) + 1
         st.rerun()
     
     st.markdown(f"""
@@ -1301,8 +1350,8 @@ with st.sidebar:
             """, unsafe_allow_html=True)
         else:
             for entry in entries:
-                date_val = entry.get("created_at")
-                date_str = date_val.strftime("%b %d") if hasattr(date_val, "strftime") else str(date_val)[:10]
+                local_date = to_local(entry.get("created_at"), user_tz)
+                date_str = local_date.strftime("%b %d") if local_date else "Unknown date"
                 title = entry.get("title", "Reflection")
                 mood = entry.get("mood_category", "Calm")
                 score = entry.get("mood_score", 5)
@@ -1311,35 +1360,11 @@ with st.sidebar:
                 col_h1, col_h2 = st.columns([4.8, 1.2], gap="small", vertical_alignment="center")
                 with col_h1:
                     if st.button(f"📝 {title}", key=f"open_chat_{entry['id']}", use_container_width=True, help=f"{date_str} • {mood} {score}/10\n{summary}"):
-                        raw_transcript = entry.get("chat_transcript")
-                        if raw_transcript and isinstance(raw_transcript, list) and len(raw_transcript) > 0:
-                            st.session_state.chat_history = raw_transcript
-                        else:
-                            # Regex/delimiter parser for plain-text content
-                            loaded_history = []
-                            raw_text = entry.get("content", "")
-                            # Split by 'User: ' or 'AI: ' tokens cleanly
-                            parts = re.split(r'(?=(?:User|AI):\s)', raw_text)
-                            for part in parts:
-                                part = part.strip()
-                                if part.startswith("User:"):
-                                    loaded_history.append({"role": "user", "content": part.replace("User:", "", 1).strip()})
-                                elif part.startswith("AI:"):
-                                    loaded_history.append({"role": "model", "content": part.replace("AI:", "", 1).strip()})
-                                elif part:
-                                    loaded_history.append({"role": "model", "content": part})
-                            st.session_state.chat_history = loaded_history if loaded_history else [
-                                {"role": "model", "content": entry.get("summary", "Reflection entry loaded.")}
-                            ]
-                        st.session_state.active_entry_id = entry["id"]
-                        st.session_state.chat_error = None
+                        open_reflection(entry)
                         st.rerun()
                 with col_h2:
                     if st.button("🗑️", key=f"sb_del_{entry['id']}", help="Delete reflection"):
-                        if firestore_service.delete_journal_entry(user_id, entry["id"]):
-                            if st.session_state.get("active_entry_id") == entry["id"]:
-                                reset_conversation()
-                            st.rerun()
+                        pending_delete = entry
 
     st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
 
@@ -1395,6 +1420,9 @@ with st.sidebar:
 
     if st.button("🚪 Sign Out", key="sidebar_logout_btn", use_container_width=True):
         auth.logout_user()
+
+if pending_delete:
+    confirm_delete(pending_delete)
 
 # --- Top App Bar with Embedded Theme Switcher ---
 # Zero gap between the two columns to keep bar and selector on one tight row
@@ -1470,7 +1498,7 @@ with tab_journal:
 
     # Conversational Companion Engine
     if "chat_session" not in st.session_state or st.session_state.chat_session is None:
-        st.session_state.chat_session = gemini_service.create_chat_session()
+        st.session_state.chat_session = gemini_service.create_chat_session(st.session_state.get("chat_history"))
         if not st.session_state.get("chat_history"):
             st.session_state.chat_history = []
             welcome_text = "What is on your mind today? Write, speak, or upload a photo to reflect with Gemini."
@@ -1547,6 +1575,8 @@ with tab_journal:
                     )
                     st.session_state.chat_history.append({"role": "model", "content": reply})
                     st.session_state.chat_error = None
+                    st.session_state.sent_audio = bool(active_audio_capture) or st.session_state.get("sent_audio", False)
+                    st.session_state.sent_image = bool(photo_upload) or st.session_state.get("sent_image", False)
                     st.session_state.uploader_key += 1  # clears the sent attachments
                 except AIServiceError as e:
                     st.session_state.chat_error = str(e)
@@ -1567,13 +1597,17 @@ with tab_journal:
     # Integrated Save Reflection Docked Footer Bar
     st.markdown("<div style='height: 4px;'></div>", unsafe_allow_html=True)
     with st.form("save_reflection_form", clear_on_submit=False):
-        hour = datetime.now().hour
+        # A reopened reflection keeps its own title; a new one gets a suggestion
+        active_entry = st.session_state.get("active_entry") or {}
+        now_local = datetime.now(user_tz)
+        hour = now_local.hour
         time_of_day = "Morning" if hour < 12 else ("Afternoon" if hour < 17 else "Evening")
-        suggested_title = f"{time_of_day} Reflection • {datetime.now().strftime('%b %d')}"
+        suggested_title = f"{time_of_day} Reflection • {now_local.strftime('%b %d')}"
+        default_title = active_entry.get("title") or suggested_title
         
         col_f1, col_f2, col_f3 = st.columns([1.8, 1.2, 1.4], gap="small")
         with col_f1:
-            entry_title = st.text_input("Reflection Title", value=suggested_title, label_visibility="collapsed", placeholder="Reflection Title")
+            entry_title = st.text_input("Reflection Title", value=default_title, key=f"title_{active_entry.get('id', default_title)}", label_visibility="collapsed", placeholder="Reflection Title")
         with col_f2:
             location_choice = st.selectbox(
                 "Context Setting",
@@ -1589,8 +1623,8 @@ with tab_journal:
             custom_loc_val = st.text_input("Specify Setting", placeholder="e.g., Studio, Library, Cafe", label_visibility="collapsed")
         
         if save_action:
-            has_aud = bool(active_audio_capture)
-            has_img = bool(photo_upload)
+            has_aud = bool(active_audio_capture or st.session_state.get("sent_audio") or active_entry.get("has_audio"))
+            has_img = bool(photo_upload or st.session_state.get("sent_image") or active_entry.get("has_image"))
             # Only count actual user turns (model welcome doesn't count)
             user_turns = [m for m in st.session_state.chat_history if m.get("role") == "user"]
             has_txt = len(user_turns) >= 1
@@ -1617,6 +1651,8 @@ with tab_journal:
                             image_parts.append((image_file.getvalue(), image_mime))
                         
                         hint = custom_loc_val.strip() if (location_choice == "Custom" and custom_loc_val.strip()) else location_choice
+                        if location_choice == "Auto-detect via AI" and active_entry.get("location_tag"):
+                            hint = active_entry["location_tag"]
 
                         analysis = gemini_service.analyze_reflection(
                             chat_history=transcript,
@@ -1626,9 +1662,9 @@ with tab_journal:
                         )
                         
                         doc = {
-                            "title": entry_title.strip() or suggested_title,
+                            "title": entry_title.strip() or default_title,
                             "content": full_content,
-                            "chat_transcript": st.session_state.chat_history,  # Raw list of {'role': 'user'|'model', 'content': '...'}
+                            "chat_transcript": transcript,
                             "summary": analysis.summary,
                             "mood_category": analysis.mood_category,
                             "mood_score": analysis.mood_score,
@@ -1636,14 +1672,19 @@ with tab_journal:
                             "reflection_prompt": analysis.reflection_prompt,
                             "location_tag": analysis.location_tag,
                             "perspective_note": getattr(analysis, "perspective_note", None),
-                            "has_audio": bool(audio_parts),
-                            "has_image": bool(image_parts),
-                            "created_at": datetime.now(timezone.utc)
+                            "has_audio": has_aud,
+                            "has_image": has_img,
                         }
                         
-                        firestore_service.create_journal_entry(user_id, doc)
-                        
-                        st.session_state.uploader_key = st.session_state.get("uploader_key", 0) + 1
+                        # Update a reopened reflection. If it was deleted meanwhile, store it again
+                        # with its original date.
+                        updated = bool(active_entry) and firestore_service.update_journal_entry(
+                            user_id, active_entry["id"], doc
+                        )
+                        if not updated:
+                            doc["created_at"] = active_entry.get("created_at") or datetime.now(timezone.utc)
+                            firestore_service.create_journal_entry(user_id, doc)
+
                         reset_conversation()
                         st.toast("Reflection stored securely.", icon="🔮")
                         st.rerun()
@@ -1687,7 +1728,7 @@ with tab_analytics:
         col_c1, col_c2 = st.columns(2, gap="large")
         with col_c1:
             try:
-                st.plotly_chart(analytics.generate_mood_trend_chart(entries, theme=st.session_state.theme), use_container_width=True)
+                st.plotly_chart(analytics.generate_mood_trend_chart(entries, user_tz, theme=st.session_state.theme), use_container_width=True)
             except Exception:
                 st.caption("Mood trend chart couldn't load — please refresh.")
         with col_c2:
@@ -1701,10 +1742,17 @@ with tab_analytics:
         st.markdown("### 🌌 Weekly Reflective Synthesis")
         st.markdown("<div style='color:var(--text-secondary);font-size:0.9rem;margin-bottom:16px;'>Synthesize recurring themes, mood patterns, and constructive takeaways from the past 7 days into an executive report.</div>", unsafe_allow_html=True)
 
+        week_ago = datetime.now(user_tz) - timedelta(days=7)
+        week_entries = []
+        for entry in entries:
+            local_date = to_local(entry.get("created_at"), user_tz)
+            if local_date and local_date >= week_ago:
+                week_entries.append({**entry, "created_at": local_date})
+
         if st.button("✨ Generate Weekly Digest", use_container_width=True):
             with st.spinner("Synthesising your reflective trends — this may take a moment…"):
                 try:
-                    digest_content = gemini_service.generate_weekly_digest(entries[:10])
+                    digest_content = gemini_service.generate_weekly_digest(week_entries)
                     # Plain Markdown: Streamlit escapes any HTML in the AI text
                     with st.container(key="digest_paper"):
                         st.markdown(digest_content)
