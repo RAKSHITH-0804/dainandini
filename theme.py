@@ -462,7 +462,7 @@ body .st-key-moods button p { font-size: 13px; }
     .dn-demo-note { font-size: 12px; }
     /* Community Cloud's badges cover the bottom right corner; keep the helplines clear of them */
     body [data-testid="stBottomBlockContainer"]:has(.dn-demo-note) { padding-bottom: 52px; }
-    body .stMain [data-testid="stMainBlockContainer"]:has(.dn-demo) { padding-bottom: 52px; }
+    body .stMain [data-testid="stMainBlockContainer"]:has(.dn-demo) { flex: none; padding-bottom: 52px; }
 }
 """
 
