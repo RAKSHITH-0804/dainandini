@@ -22,7 +22,7 @@ pillow_heif.register_heif_opener()
 
 # --- Model & Resilience Configuration ---
 PRIMARY_MODEL = "gemini-3.6-flash"
-FALLBACK_MODELS = ["gemini-3.6-flash"]
+FALLBACK_MODEL = "gemini-3.5-flash-lite"  # used when the primary model is busy or retired
 USER_FACING_BUSY_MESSAGE = (
     "The AI companion is busy right now. Please try again in a few seconds."
 )
@@ -48,9 +48,12 @@ def _log_failure(action: str, exc: Exception) -> None:
         detail = str(exc)
     logger.error("%s failed (%s): %s", action, type(exc).__name__, detail)
 
+# Image formats sent to Gemini as they are; anything else is converted to JPEG
+GEMINI_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
+
 def prepare_image_for_gemini(image_data: bytes, mime_type: str) -> tuple[bytes, str]:
-    """Convert HEIC/HEIF image bytes to JPEG for Gemini-compatible input."""
-    if mime_type.lower() not in {"image/heic", "image/heif"}:
+    """Convert formats such as HEIC, GIF and BMP to JPEG, which Gemini accepts."""
+    if mime_type.lower() in GEMINI_IMAGE_TYPES:
         return image_data, mime_type
 
     with Image.open(BytesIO(image_data)) as image:
@@ -117,6 +120,12 @@ SECURITY & ETHICAL BOUNDARIES (CONSTITUTION):
 5. TONE & CONVERSATION: Be warm, empathetic, validating, and concise (under 3-4 sentences per turn) to encourage the user's authentic personal voice.
 """
 
+CHAT_CONFIG = types.GenerateContentConfig(
+    system_instruction=SECURITY_CONSTITUTION,
+    temperature=0.7,
+    top_p=0.9,
+)
+
 def get_gemini_client() -> Optional[genai.Client]:
     """
     Initializes and returns the Google Gen AI client if the API key is available.
@@ -154,61 +163,38 @@ def is_transient_error(exc: Exception) -> bool:
     return False
 
 
-def generate_content_with_retry(
-    client_instance: genai.Client,
-    contents: Any,
-    config: Optional[types.GenerateContentConfig] = None,
-    primary_model: str = PRIMARY_MODEL,
-    fallback_models: Optional[List[str]] = None,
-    max_attempts_per_model: int = 3,
-) -> Any:
-    """
-    Executes client.models.generate_content in a retry loop with exponential backoff
-    (up to 3 attempts with time.sleep(1.5 * attempt)) catching transient Google API
-    exceptions (503 UNAVAILABLE, 429 RESOURCE_EXHAUSTED).
-    Invokes PRIMARY_MODEL (gemini-3.6-flash).
-    """
-    if fallback_models is None:
-        fallback_models = FALLBACK_MODELS
+def _should_try_fallback(exc: Exception) -> bool:
+    """True when another model may work: this one is busy, or no longer exists."""
+    return is_transient_error(exc) or getattr(exc, "code", None) == 404
 
-    models_to_try = [primary_model] + [m for m in fallback_models if m != primary_model]
-    last_exception: Optional[Exception] = None
 
-    for model_index, model_name in enumerate(models_to_try):
-        if model_index > 0:
-            logger.warning(
-                f"Falling back to model '{model_name}' due to transient high demand on earlier models."
-            )
+def _call_with_retry(call: Any, max_attempts: int = 3) -> Any:
+    """Run `call`, waiting and retrying while Gemini is busy. Other errors raise at once."""
+    for attempt in range(1, max_attempts + 1):
+        try:
+            return call()
+        except Exception as e:
+            if not is_transient_error(e) or attempt == max_attempts:
+                raise
+            delay = 1.5 * attempt
+            logger.warning(f"Gemini is busy (attempt {attempt}/{max_attempts}). Retrying in {delay:.1f}s.")
+            time.sleep(delay)
 
-        for attempt in range(1, max_attempts_per_model + 1):
-            try:
-                response = client_instance.models.generate_content(
-                    model=model_name,
-                    contents=contents,
-                    config=config,
-                )
-                return response
-            except Exception as e:
-                last_exception = e
-                if is_transient_error(e):
-                    if attempt < max_attempts_per_model:
-                        delay = 1.5 * attempt
-                        logger.warning(
-                            f"Transient API error ({e}) on model '{model_name}' (attempt {attempt}/{max_attempts_per_model}). "
-                            f"Retrying in {delay:.1f}s with exponential backoff..."
-                        )
-                        time.sleep(delay)
-                    else:
-                        logger.warning(
-                            f"Model '{model_name}' exhausted all {max_attempts_per_model} retry attempts with transient error: {e}."
-                        )
-                        break
-                else:
-                    logger.error(f"Non-transient error on model '{model_name}': {e}")
-                    raise e
 
-    logger.error(f"All models ({models_to_try}) exhausted. Last error: {last_exception}")
-    raise last_exception or RuntimeError("No Gemini model was available to try.")
+def generate_content_with_retry(contents: Any, config: types.GenerateContentConfig) -> Any:
+    """Generate content with the primary model, then with the fallback model if needed."""
+    def generate(model: str) -> Any:
+        return _call_with_retry(
+            lambda: client.models.generate_content(model=model, contents=contents, config=config)
+        )
+
+    try:
+        return generate(PRIMARY_MODEL)
+    except Exception as e:
+        if not _should_try_fallback(e):
+            raise
+        logger.warning(f"{PRIMARY_MODEL} is unavailable; using {FALLBACK_MODEL}.")
+        return generate(FALLBACK_MODEL)
 
 
 def _require_text(response: Any) -> str:
@@ -224,10 +210,9 @@ def send_chat_message(
     message: str,
     image_files: list = None,
     audio_files: list = None,
-    max_attempts: int = 3,
 ) -> str:
     """
-    Sends a message to an active chat session with exponential backoff retry.
+    Sends a message to an active chat session, using the fallback model if needed.
     Raises AIServiceError, whose text is safe to show, when no reply is available.
     """
     if not chat_session:
@@ -247,28 +232,27 @@ def send_chat_message(
         _log_failure("Preparing chat attachments", e)
         raise AIServiceError("One of your attachments couldn't be read. Please remove it and try again.") from e
 
-    for attempt in range(1, max_attempts + 1):
+    try:
         try:
-            resp = chat_session.send_message(message_content)
+            response = _call_with_retry(lambda: chat_session.send_message(message_content))
         except Exception as e:
-            if is_transient_error(e) and attempt < max_attempts:
-                delay = 1.5 * attempt
-                logger.warning(
-                    f"Transient error in chat send_message (attempt {attempt}/{max_attempts}): {e}. "
-                    f"Retrying in {delay:.1f}s..."
-                )
-                time.sleep(delay)
-                continue
-            _log_failure("Chat reply", e)
-            raise _friendly_error(e) from e
+            if not _should_try_fallback(e):
+                raise
+            logger.warning(f"{PRIMARY_MODEL} is unavailable; using {FALLBACK_MODEL} for this reply.")
+            response = _reply_with_fallback(chat_session, message_content)
+        return _require_text(response)
+    except Exception as e:
+        _log_failure("Chat reply", e)
+        raise _friendly_error(e) from e
 
-        text = getattr(resp, "text", None)
-        if text and text.strip():
-            return text.strip()
-        logger.error("Gemini returned an empty chat reply.")
-        raise _friendly_error()
-
-    raise _friendly_error()
+def _reply_with_fallback(chat_session: Any, message_content: Any) -> Any:
+    """Answer with the fallback model and add the exchange to the original chat."""
+    history = chat_session.get_history(curated=True)
+    fallback_chat = client.chats.create(model=FALLBACK_MODEL, config=CHAT_CONFIG, history=history)
+    response = _call_with_retry(lambda: fallback_chat.send_message(message_content))
+    user_turn, *reply = fallback_chat.get_history()[len(history):]
+    chat_session.record_history(user_turn, reply, is_valid=bool(getattr(response, "text", None)))
+    return response
 
 # --- Conversational Companion Support ---
 
@@ -293,7 +277,6 @@ def build_chat_history(messages: List[Dict[str, str]]) -> List[types.Content]:
 
 def create_chat_session(
     messages: Optional[List[Dict[str, str]]] = None,
-    system_instruction: str = SECURITY_CONSTITUTION,
 ) -> Optional[Any]:
     """
     Start a multi-turn chat with the system instruction. Pass `messages` to
@@ -304,11 +287,7 @@ def create_chat_session(
     try:
         return client.chats.create(
             model=PRIMARY_MODEL,
-            config=types.GenerateContentConfig(
-                system_instruction=system_instruction,
-                temperature=0.7,
-                top_p=0.9,
-            ),
+            config=CHAT_CONFIG,
             history=build_chat_history(messages or []),
         )
     except Exception as e:
@@ -391,7 +370,6 @@ def analyze_reflection(
         contents.append(prompt)
 
         response = generate_content_with_retry(
-            client_instance=client,
             contents=contents,
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
@@ -435,7 +413,6 @@ def suggest_perspective(thought_text: str) -> str:
         """
 
         response = generate_content_with_retry(
-            client_instance=client,
             contents=prompt,
             config=types.GenerateContentConfig(
                 temperature=0.7,
@@ -509,7 +486,6 @@ def generate_weekly_digest(entries: List[Dict[str, Any]]) -> str:
         """
 
         response = generate_content_with_retry(
-            client_instance=client,
             contents=prompt,
             config=types.GenerateContentConfig(
                 temperature=0.6,

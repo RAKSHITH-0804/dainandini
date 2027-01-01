@@ -89,7 +89,7 @@ BASE_CSS = """
     font-family: var(--rp-font-heading); color: var(--rp-text);
 }
 .stApp p, .stApp li, .stApp label, .stApp input, .stApp textarea, .stApp button p { font-family: var(--rp-font-body); }
-[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p { color: var(--rp-text-muted); }
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p { color: var(--rp-text-muted); opacity: 1; }
 [data-testid="stHeader"] { background: transparent; }
 [data-testid="stMainBlockContainer"] { padding: 2.75rem 2rem 1.5rem; }
 [data-testid="stSidebar"] { background: var(--rp-sidebar); border-right: 1px solid var(--rp-border); }

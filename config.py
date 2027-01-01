@@ -11,7 +11,7 @@ load_dotenv()
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
 
-PROJECT_ID = os.environ.get("GCP_PROJECT", "rakshith-0408")
+PROJECT_ID = os.environ.get("GCP_PROJECT_ID")
 SECRET_ID = "GEMINI_API_KEY"
 SECRET_VERSION = "latest"
 
@@ -19,6 +19,9 @@ def get_secret(project_id, secret_id, version_id="latest"):
     """
     Attempts to fetch a secret from Google Cloud Secret Manager.
     """
+    if not project_id:
+        logger.info("GCP_PROJECT_ID is not set. Skipping Secret Manager.")
+        return None
     try:
         # Create the Secret Manager client.
         client = secretmanager.SecretManagerServiceClient()

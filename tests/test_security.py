@@ -68,9 +68,12 @@ def test_bad_analysis_is_not_logged_with_content(caplog):
 def test_chat_retries_then_fails_safely():
     chat = MagicMock()
     chat.send_message.side_effect = RuntimeError(f"503 {SECRET}")
-    with patch.object(gs.time, "sleep"), pytest.raises(gs.AIServiceError) as err:
+    client = MagicMock()
+    client.chats.create.return_value = chat  # the fallback model is busy too
+    with patch.object(gs, "client", client), patch.object(gs.time, "sleep"), \
+         pytest.raises(gs.AIServiceError) as err:
         gs.send_chat_message(chat, "hi")
-    assert chat.send_message.call_count == 3
+    assert chat.send_message.call_count == 6
     assert str(err.value) == gs.USER_FACING_BUSY_MESSAGE
 
 

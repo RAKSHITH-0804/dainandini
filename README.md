@@ -135,14 +135,14 @@ pip install -r requirements.txt
 Create a `.env` file in the project directory for local development. `config.py` reads these variables:
 
 ```dotenv
-GCP_PROJECT=your-google-cloud-project-id
+GCP_PROJECT_ID=your-google-cloud-project-id
 GEMINI_API_KEY=your-gemini-api-key
 FIREBASE_APPLICATION_CREDENTIALS=C:\path\to\service-account.json
 ```
 
 Google sign-in settings go in `.streamlit/secrets.toml`. Copy `.streamlit/secrets.toml.example` to that name and fill in your values. The file is ignored by Git. `cookie_secret` must be a long random value, for example from `python -c "import secrets; print(secrets.token_hex(32))"`.
 
-`config.py` defaults `GCP_PROJECT` to `rakshith-0408` when it is not set. It always uses the secret name `GEMINI_API_KEY` and version `latest`. It attempts Secret Manager first, then `GEMINI_API_KEY`, then `st.secrets["GEMINI_API_KEY"]`.
+`config.py` defaults `GCP_PROJECT_ID` to `rakshith-0408` when it is not set. It always uses the secret name `GEMINI_API_KEY` and version `latest`. It attempts Secret Manager first, then `GEMINI_API_KEY`, then `st.secrets["GEMINI_API_KEY"]`.
 
 `redirect_uri` in `secrets.toml` must end in `/oauth2callback` and must exactly match an authorized redirect URI of the Google OAuth client. For local use that is `http://localhost:8501/oauth2callback`. Open the app at the same address (`localhost`, not `127.0.0.1`).
 
@@ -185,7 +185,7 @@ gcloud run deploy reflectpulse \
   --allow-unauthenticated
 ```
 
-For a deployed environment, provide Google Application Default Credentials or an attached runtime identity that can access Secret Manager and Firestore. Set `GCP_PROJECT` for that environment, provide a `secrets.toml` whose `redirect_uri` is `https://YOUR-SERVICE-URL/oauth2callback`, and add that URI to the Google OAuth client configuration.
+For a deployed environment, provide Google Application Default Credentials or an attached runtime identity that can access Secret Manager and Firestore. Set `GCP_PROJECT_ID` for that environment, provide a `secrets.toml` whose `redirect_uri` is `https://YOUR-SERVICE-URL/oauth2callback`, and add that URI to the Google OAuth client configuration.
 
 ## Security notes
 
