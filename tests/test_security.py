@@ -209,3 +209,14 @@ def test_html_blocks_have_no_blank_lines(app, signed_in, has_entries):
     for m in app.at.markdown:
         if m.allow_html:
             assert all(line.strip() for line in m.value.strip().splitlines())
+
+
+def test_login_page_is_honest_and_has_one_way_in(app):
+    app.at.session_state["authenticated"] = False
+    app.at.run()
+    assert [b.label for b in app.at.button] == ["Ink & Ivory", "Continue with Google", "Privacy"]
+    page = html_of(app.at) + "".join(c.value for c in app.at.caption)
+    assert "Firestore" in page and "Gemini" in page and "not medical advice" in page
+    assert "demo" not in page.lower() and "stay in this browser" not in page
+    app.at.button(key="privacy_btn").click().run()
+    assert any("not end-to-end encrypted" in m.value for m in app.at.markdown)
