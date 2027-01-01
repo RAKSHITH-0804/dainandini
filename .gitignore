@@ -60,6 +60,7 @@ venv.bak/
 !app.json
 !package.json
 !tsconfig.json
+!firebase.json
 
 # OS files
 .DS_Store

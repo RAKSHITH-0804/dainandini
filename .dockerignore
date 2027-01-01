@@ -20,4 +20,5 @@ venv
 # Not needed at runtime
 Testing
 tests
-README*.md
+requirements-dev.txt
+*.md

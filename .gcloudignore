@@ -1,0 +1,26 @@
+# What `gcloud run deploy --source .` must not upload
+# Version control and editor files
+.git
+.gitignore
+.gcloudignore
+.cursor
+
+# Secrets: never copy these into the image
+.env
+.env.*
+*.json
+**/*.json
+.streamlit/secrets.toml
+
+# Python
+venv
+.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+
+# Not needed at runtime
+Testing
+tests
+requirements-dev.txt
+*.md
