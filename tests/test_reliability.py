@@ -1,6 +1,7 @@
 """Model fallback, upload limits, configuration and deleting all data."""
 import io
 import tomllib
+from datetime import date
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -10,6 +11,7 @@ from google.genai import types
 from PIL import Image
 
 import config
+import conversation
 import firestore_service
 import gemini_service as gs
 from conftest import ROOT
@@ -83,24 +85,51 @@ def test_upload_limit_fits_cloud_run():
     assert settings["server"]["maxUploadSize"] < 32
 
 
-def upload(app, sizes):
-    app.at.run()
-    photos = next(u for u in app.at.get("file_uploader") if u.label == "Photos")
-    photos.set_value([(f"{i}.png", b"x" * size, "image/png") for i, size in enumerate(sizes)])
+def file(name, size=1, mime="image/png"):
+    return SimpleNamespace(name=name, size=size, type=mime, getvalue=lambda: b"x")
 
 
-@pytest.mark.parametrize("sizes, problem", [
-    ([10], None), ([1] * 11, "at most 10"), ([16 * 1024 * 1024] * 4, "60MB"),
+@pytest.mark.parametrize("files, problem", [
+    ([file("a.PNG"), file("b.m4a")], ""),
+    ([file("a.png")] * 11, "at most 10"),
+    ([file("a.mp3")] * 11, "at most 10"),
+    ([file("a.png")] * 10 + [file("a.mp3")] * 10, ""),
+    ([file("a.png", 16 * 1024 * 1024)] * 4, "60MB"),
 ])
-def test_attachment_limits(app, sizes, problem):
-    with patch("streamlit.image"):
-        upload(app, sizes)
-        app.at.chat_input[0].set_value("look").run()
-    assert not app.at.exception
-    assert app.chat.send_message.called is (problem is None)
-    if problem:
-        assert problem in app.at.warning[0].value
-        assert app.at.session_state["chat_history"][-1]["content"] == "look"
+def test_attachment_limits(files, problem):
+    found = conversation.attachment_problem(files)
+    assert problem in found and bool(found) == bool(problem)
+
+
+@pytest.fixture
+def state(monkeypatch):
+    """A conversation without a running page."""
+    fake = SimpleNamespace(session_state=SimpleNamespace())
+    monkeypatch.setattr(conversation, "st", fake)
+    conversation.start()
+    return fake.session_state
+
+
+def test_rejected_attachments_keep_the_words(state):
+    conversation.add_message("my words", [file("a.png")] * 11)
+    assert state.chat_history == [] and state.draft == "my words" and state.attachment_error
+
+
+def test_attachments_are_sent_to_gemini_but_never_stored(state):
+    conversation.add_message("", [file("a.png"), file("b.m4a", mime="audio/mp4"), file("c.wav", mime="audio/wav")])
+    assert state.chat_history[0]["content"] == "Shared 1 photo and 2 voice notes."
+    with patch.object(gs, "create_chat_session"), patch.object(gs, "send_chat_message", return_value="ok") as send:
+        conversation.write_reply()
+    assert send.call_args.kwargs["image_files"] == [(b"x", "image/png")]
+    assert send.call_args.kwargs["audio_files"] == [(b"x", "audio/mp4"), (b"x", "audio/wav")]
+
+    with patch.object(gs, "analyze_reflection", side_effect=gs.AIServiceError("down")) as analyze, \
+         patch.object(firestore_service, "create_journal_entry", return_value="n1") as create:
+        conversation.save("u1", "T", "", date(2026, 9, 6), None)
+    assert analyze.call_args.kwargs["image_files"] == [(b"x", "image/png")]
+    doc = create.call_args.args[1]
+    assert doc["has_audio"] and doc["has_image"]
+    assert all(set(m) == {"role", "content"} for m in doc["chat_transcript"])
 
 
 def test_secret_manager_is_skipped_without_a_project():
@@ -110,16 +139,18 @@ def test_secret_manager_is_skipped_without_a_project():
 
 
 def test_delete_all_needs_typed_confirmation(app):
-    with patch.object(firestore_service, "delete_all_entries", return_value=1) as delete_all:
+    def press(text):
+        # AppTest reruns the whole page, not only the dialog, so ask for the dialog each time
+        app.at.session_state["dialog"] = ("delete_all", {})
         app.at.run()
-        app.at.button(key="delete_all_btn").click().run()
-        # AppTest reruns the whole page, not only the dialog, so press both buttons at once
-        app.at.button(key="delete_all_btn").click()
+        app.at.session_state["dialog"] = ("delete_all", {})
+        app.at.text_input(key="delete_all_text").set_value(text)
         app.at.button(key="delete_all_confirm_btn").click().run()
+
+    with patch.object(firestore_service, "delete_all_entries", return_value=1) as delete_all:
+        press("delete")
         delete_all.assert_not_called()
-        app.at.text_input(key="delete_all_text").set_value("DELETE")
-        app.at.button(key="delete_all_btn").click()
-        app.at.button(key="delete_all_confirm_btn").click().run()
+        press("DELETE")
         delete_all.assert_called_once_with("u1")
 
 

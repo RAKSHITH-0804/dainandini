@@ -1,0 +1,98 @@
+"""The journal screen: an empty page with a greeting, or the conversation."""
+from datetime import date
+
+import streamlit as st
+
+import conversation
+from conversation import AUDIO_TYPES, MAX_TOTAL_MB, PHOTO_TYPES
+from theme import theme_logo
+from ui_safety import safe_text
+
+SUGGESTIONS = [
+    ("How was my day?", ":material/light_mode:", "Today I felt "),
+    ("Something I'm grateful for", ":material/favorite:", "I'm grateful for "),
+    ("A thought bothering me", ":material/chat_bubble:", "I keep thinking about "),
+]
+LIMITS = f"Up to 20MB per file and {MAX_TOTAL_MB}MB per message"
+
+
+def _composer(placeholder: str):
+    """The message box. Returns when nothing was sent."""
+    state = st.session_state
+    if state.get("attachment_error"):
+        st.warning(state.pop("attachment_error"))
+    if "draft" in state:
+        state.message = state.pop("draft")
+    sent = st.chat_input(
+        placeholder, key="message", height=90, accept_file="multiple", accept_audio=True,
+        file_type=PHOTO_TYPES + AUDIO_TYPES,
+    )
+    if sent:
+        conversation.add_message(sent.text or "", [*sent.files, *([sent.audio] if sent.audio else [])])
+        st.rerun()
+
+
+def _use_suggestion(text: str):
+    st.session_state.draft = text
+
+
+def _welcome(first_name: str, today: date):
+    with st.container(key="welcome"):
+        st.markdown(f"""
+            <div class="dn-welcome">{theme_logo()}
+                <div class="dn-date">{today:%A} {today.day} {today:%B}</div>
+                <h1>What’s on your mind, <em>{safe_text(first_name)}?</em></h1>
+            </div>
+        """, unsafe_allow_html=True)
+        _composer("Tell me about your day…")
+        with st.container(key="chips", horizontal=True, horizontal_alignment="center"):
+            for i, (label, icon, text) in enumerate(SUGGESTIONS):
+                st.button(label, key=f"chip_{i}", icon=icon, on_click=_use_suggestion, args=(text,))
+    st.markdown(f'<div class="dn-footer">{LIMITS} · For reflection only, not medical advice.</div>', unsafe_allow_html=True)
+
+
+def _show_files(files: list):
+    photos = [data for data, _, is_voice in files if not is_voice]
+    with st.container(horizontal=True, key=f"media_{id(files)}"):
+        for data in photos:
+            try:
+                st.image(data, width=110)
+            except Exception:
+                st.caption("📎 Photo (preview unavailable)")
+    for data, mime, is_voice in files:
+        if is_voice:
+            st.audio(data, format=mime)
+
+
+def _show_message(message: dict):
+    user = message["role"] == "user"
+    with st.chat_message("user" if user else "assistant", avatar=None if user else theme_logo()):
+        st.markdown(message["content"].replace("\n", "  \n"))
+        if message.get("files"):
+            _show_files(message["files"])
+
+
+def _thread():
+    state = st.session_state
+    with st.container(key="thread"):
+        for message in state.chat_history:
+            _show_message(message)
+        if state.awaiting_reply:
+            with st.chat_message("assistant", avatar=theme_logo()):
+                st.markdown("*Thinking…*")
+                conversation.write_reply()
+            st.rerun()
+        if state.chat_error:
+            st.warning(f"{state.chat_error} Your message is still here.")
+            if st.button("Try again", key="chat_retry_btn", icon=":material/refresh:"):
+                state.awaiting_reply = True
+                state.chat_error = None
+                st.rerun()
+    _composer("Continue the conversation…")  # outside any container, so Streamlit keeps it at the bottom
+
+
+def render(first_name: str, today: date):
+    if st.session_state.chat_history:
+        _thread()
+    else:
+        _welcome(first_name, today)
