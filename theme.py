@@ -65,12 +65,18 @@ export default function ({ data }) {
     const secure = location.protocol === "https:" ? "; Secure" : "";
     document.cookie = `${data.cookie}=${data.theme}; path=/; max-age=31536000; SameSite=Lax${secure}`;
 
-    // On phones the sidebar covers the page, so close it after a choice
+    // On phones the sidebar covers the page, so close it after a choice. Streamlit can
+    // reopen it while the page is still updating, so check a few times.
     const clicks = window.dainandiniSidebarClicks ?? 0;
-    if (data.clicks > clicks && window.matchMedia("(max-width: 768px)").matches) {
-        document.querySelector('[data-testid="stSidebarCollapseButton"] button')?.click();
-    }
     window.dainandiniSidebarClicks = data.clicks;
+    if (data.clicks <= clicks || !window.matchMedia("(max-width: 768px)").matches) return;
+    const close = (checks) => {
+        if (document.querySelector('[data-testid="stSidebar"][aria-expanded="true"]')) {
+            document.querySelector('[data-testid="stSidebarCollapseButton"] button')?.click();
+        }
+        if (checks > 0) setTimeout(() => close(checks - 1), 250);
+    };
+    close(3);
 }
 """,
 )
