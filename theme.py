@@ -301,8 +301,8 @@ body .st-key-topbar_title [data-testid="stText"], body .st-key-topbar_title [dat
 /* ---------- Public demo ---------- */
 .dn-demo { background: var(--dn-surface-high); border-radius: 10px; color: var(--dn-text); font-size: 14px; padding: 7px 14px; text-align: center; }
 /* In a demo conversation this note stands where the message box would be */
-[data-testid="stElementContainer"]:has(.dn-demo-note) { position: sticky; bottom: 0; margin-top: auto; background: var(--dn-page); z-index: 2; }
-.dn-demo-note { border-top: 1px solid var(--dn-border); color: var(--dn-text-muted); font-size: 13px; line-height: 18px; padding: 8px 0; text-align: center; }
+body [data-testid="stBottomBlockContainer"]:has(.dn-demo-note)::after { display: none; }
+.dn-demo-note { border-top: 1px solid var(--dn-border); color: var(--dn-text-muted); font-size: 13px; line-height: 18px; padding-top: 8px; text-align: center; }
 body [data-testid="stLinkButton"] a { background: var(--dn-surface); border: 1px solid var(--dn-border); border-radius: 10px; color: var(--dn-text); min-height: 42px; }
 body [data-testid="stLinkButton"] a * { color: inherit; }
 body [data-testid="stLinkButton"] a:hover { background: var(--dn-surface-high); }
@@ -393,6 +393,12 @@ body .st-key-shift_note { background: var(--dn-surface-high); border-radius: 12p
 body :is(.st-key-digest, .st-key-shift_card) [data-testid="stMarkdownContainer"]:has(> h2) { margin-bottom: 0; }
 .dn-note { line-height: 1.6; overflow-wrap: anywhere; }
 
+/* ---------- Crisis helplines ---------- */
+.dn-helplines { color: var(--dn-text-muted); font-size: 12px; line-height: 16px; text-align: center; }
+.dn-helplines-box { background: var(--dn-surface-high); border: 1px solid var(--dn-gold); border-radius: 12px; color: var(--dn-text); padding: 14px 16px; line-height: 1.6; }
+.dn-helplines-box ul { margin: 6px 0 0; padding-left: 20px; }
+body :is(.dn-helplines, .dn-helplines-box) a { color: var(--dn-primary-text); font-weight: 600; text-decoration: underline; white-space: nowrap; }
+
 /* ---------- Entry lists ---------- */
 body [class*="st-key-entry_list_"] { background: var(--dn-surface); border: 1px solid var(--dn-border); border-radius: 19px; padding: 0 20px; gap: 0; }
 body [class*="st-key-entry_row_"] { position: relative; gap: 0; }
@@ -453,7 +459,7 @@ body .st-key-moods button p { font-size: 13px; }
     body [class*="st-key-entry_list_"] { padding: 0 14px; }
     body [data-testid="stBottomBlockContainer"] { padding: 6px 13px 8px; }
     body .st-key-welcome [data-testid="stChatInput"] > div { padding: 12px; }
-    .dn-demo-note { font-size: 12px; text-align: left; white-space: nowrap; }
+    .dn-demo-note { font-size: 12px; }
 }
 """
 

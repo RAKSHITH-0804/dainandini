@@ -4,6 +4,7 @@ import streamlit as st
 import config
 import demo
 import gemini_service
+import helplines
 from gemini_service import AIServiceError
 from ui_safety import safe_multiline
 
@@ -29,6 +30,7 @@ def render():
                         except AIServiceError as e:
                             state.shift = None
                             st.warning(str(e))
+                            helplines.show_box()
                 else:
                     st.info("Write a thought first.")
             if state.get("shift"):
@@ -40,6 +42,7 @@ def render():
                         state.page = "journal"
                         st.rerun()
             st.caption("Replies come from Gemini and are for reflection only. This isn't medical advice.")
+            helplines.show_line()
 
 
 def _sample():
@@ -49,3 +52,4 @@ def _sample():
         with st.container(key="shift_note"):
             st.markdown(f'<div class="dn-note">{demo.SAMPLE}<br>{safe_multiline(demo.PERSPECTIVE)}</div>', unsafe_allow_html=True)
     st.caption("Written for this demo, not by an AI model. This isn't medical advice.")
+    helplines.show_line()
