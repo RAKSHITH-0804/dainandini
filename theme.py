@@ -460,6 +460,9 @@ body .st-key-moods button p { font-size: 13px; }
     body [data-testid="stBottomBlockContainer"] { padding: 6px 13px 8px; }
     body .st-key-welcome [data-testid="stChatInput"] > div { padding: 12px; }
     .dn-demo-note { font-size: 12px; }
+    /* Community Cloud's badges cover the bottom right corner; keep the helplines clear of them */
+    body [data-testid="stBottomBlockContainer"]:has(.dn-demo-note) { padding-bottom: 52px; }
+    body .stMain [data-testid="stMainBlockContainer"]:has(.dn-demo) { padding-bottom: 52px; }
 }
 """
 
