@@ -4,8 +4,8 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-import calendar_page
-import entries
+from dainandini.core import entries
+from dainandini.ui.screens import calendar_page
 
 IST = ZoneInfo("Asia/Kolkata")
 LAKE = {"id": "a", "title": "Walk by the lake", "place": "Davangere", "chat_transcript": [

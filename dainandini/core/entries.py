@@ -2,7 +2,7 @@
 from datetime import date, timedelta, tzinfo
 from typing import Any, Dict, List, Optional, Tuple
 
-from time_utils import to_local
+from dainandini.core.time_utils import to_local
 
 Entry = Dict[str, Any]
 

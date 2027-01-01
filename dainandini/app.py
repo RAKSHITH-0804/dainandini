@@ -4,21 +4,15 @@ from datetime import datetime
 
 import streamlit as st
 
-import auth
-import calendar_page
-import config
-import conversation
-import demo
-import dialogs
-import firestore_service
-import insights
-import journal
-import perspective
-import shell
-from brand import APP_NAME, LOGO_FILE
-from entries import newest_first
-from theme import apply_theme, sync_browser
-from time_utils import user_timezone
+from dainandini.core import config
+from dainandini.core.brand import APP_NAME, LOGO_FILE
+from dainandini.core.entries import newest_first
+from dainandini.core.time_utils import user_timezone
+from dainandini.services import auth, conversation, firestore_service
+from dainandini.demo import content as demo
+from dainandini.ui import dialogs, shell
+from dainandini.ui.screens import calendar_page, insights, journal, login, perspective
+from dainandini.ui.theme import apply_theme, sync_browser
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +36,7 @@ if not config.DEMO_MODE and not firestore_service.db:
 
 if not signed_in:
     sync_browser()
-    auth.show_login_page()
+    login.show_login_page()
     st.stop()
 
 state = st.session_state

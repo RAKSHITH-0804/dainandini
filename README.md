@@ -45,7 +45,7 @@ $env:DEMO_MODE = "true"
 .\venv\Scripts\python.exe -m streamlit run main.py
 ```
 
-The demo ignores all keys and never contacts Google, Gemini or Firestore. Visitors can't write, upload, save or delete. Replies are written by hand and labelled "Sample"; they are in `demo.py`.
+The demo ignores all keys and never contacts Google, Gemini or Firestore. Visitors can't write, upload, save or delete. Replies are written by hand and labelled "Sample"; they are in `dainandini/demo/content.py`.
 
 To leave demo mode, run `Remove-Item Env:DEMO_MODE`.
 
@@ -95,25 +95,41 @@ The tests use fakes, so they never contact Gemini or Firestore. GitHub runs them
 - **Demo, on Streamlit Community Cloud:** the live demo runs from branch `master` with main file `main.py` and Python 3.14. Its only secret is `DEMO_MODE = true`. Never put real keys there.
 - **Full app, on Google Cloud Run:** follow [DEPLOY.md](DEPLOY.md). **The Cloud Run steps and the Docker build have not been tested for this version.**
 
-## Code
+## Architecture
 
-| File | Purpose |
+`main.py` starts the server and runs `dainandini/app.py`, which picks the screen. The code is in layers, and each one only uses the layers below it (a test checks this):
+
+```text
+main.py                 starts the app, reports cancelled or failed sign-ins
+dainandini/
+  app.py                page setup; picks the screen
+  ui/                   everything drawn on screen
+    screens/            login, journal, calendar, Insights, Perspective Shift
+  demo/                 made-up entries for the public demo
+  services/             Gemini, Firestore, sign-in, the open conversation
+  core/                 settings, saved-entry logic, small helpers
+assets/  docs/  tests/
+```
+
+A message goes from `ui/screens/journal.py` to `services/conversation.py`, which asks `gemini_service.py` for a reply. Saving goes through `conversation.py` to `firestore_service.py`. In demo mode, entries come from `demo/content.py` instead.
+
+| File in `dainandini/` | Purpose |
 | --- | --- |
-| `main.py` | Starts the app and reports cancelled or failed sign-ins. |
-| `app.py` | Loads the page and picks the screen. |
-| `shell.py`, `dialogs.py` | Sidebar and top bar; save, search, settings and delete dialogs. |
-| `journal.py`, `calendar_page.py`, `insights.py`, `perspective.py` | One screen each. |
-| `conversation.py` | The open conversation: messages, attachments, replies and saving. |
-| `entries.py`, `entry_list.py`, `analytics.py` | Reading, searching, listing and counting saved entries. |
-| `auth.py` | Login page, sign-in and sign-out. |
-| `gemini_service.py` | Gemini calls, time limits and the fallback model. |
-| `helplines.py` | The crisis helplines shown on screen. |
-| `prompts.py` | Everything Gemini is told, including the crisis instructions. |
-| `firestore_service.py` | Saves, loads, updates and deletes reflections. |
-| `demo.py` | Made-up entries and sample replies for the demo. |
-| `theme.py`, `brand.py` | Theme colours, all CSS, logo and mood faces. Images are in `assets/`. |
-| `time_utils.py`, `ui_safety.py` | Time zones and HTML escaping. |
-| `config.py` | Reads settings and the Gemini key. |
+| `ui/shell.py`, `ui/dialogs.py` | Sidebar and top bar; save, search, settings and delete dialogs. |
+| `ui/theme.py` | Theme colours and all CSS. |
+| `ui/entry_list.py`, `ui/helplines.py` | Lists of saved entries; the crisis helplines shown on screen. |
+| `ui/screens/login.py` | Login page, privacy note and sign-out. |
+| `ui/screens/journal.py`, `calendar_page.py`, `insights.py`, `perspective.py` | One screen each. |
+| `demo/content.py` | Made-up entries and sample replies. |
+| `services/auth.py` | Google sign-in and the signed-in user. |
+| `services/conversation.py` | The open conversation: messages, attachments, replies and saving. |
+| `services/gemini_service.py` | Gemini calls, time limits and the fallback model. |
+| `services/prompts.py` | Everything Gemini is told, including the crisis instructions. |
+| `services/firestore_service.py` | Saves, loads, updates and deletes reflections. |
+| `core/config.py` | Reads settings and the Gemini key. |
+| `core/entries.py`, `core/analytics.py` | Reading, searching and counting saved entries. |
+| `core/brand.py` | Name, logo and mood faces. Images are in `assets/`. |
+| `core/time_utils.py`, `core/ui_safety.py` | Time zones and HTML escaping. |
 
 ### Saved fields
 
@@ -126,7 +142,7 @@ Each reflection is stored at `users/{Google user ID}/journals/{entry ID}`. Older
 ## Privacy and security
 
 - Text, photos and voice notes are sent to the Gemini API. Conversations, moods, places and insights are saved in Firestore; photos and voice notes are not.
-- The server code in `firestore_service.py` keeps users apart. It uses the Firebase Admin SDK, which **bypasses** Firestore security rules. `firestore.rules` only restricts direct access from Firebase web and mobile clients; deploy it anyway.
+- The server code in `dainandini/services/firestore_service.py` keeps users apart. It uses the Firebase Admin SDK, which **bypasses** Firestore security rules. `firestore.rules` only restricts direct access from Firebase web and mobile clients; deploy it anyway.
 - Reflections are not end-to-end encrypted. Administrators of the Google Cloud project can read them.
 - Error details go to the server log. Users see a short message.
 

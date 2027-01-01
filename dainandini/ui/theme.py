@@ -5,7 +5,7 @@ edit THEMES; the CSS below only uses the variables defined there.
 """
 import streamlit as st
 
-from brand import MOODS, data_uri, face_svg, image_uri, logo_svg
+from dainandini.core.brand import MOODS, data_uri, face_svg, image_uri, logo_svg
 
 DEFAULT_THEME = "ink"
 THEME_COOKIE = "dainandini_theme"

@@ -3,9 +3,8 @@ from datetime import datetime, timedelta
 from unittest.mock import MagicMock, patch
 from zoneinfo import ZoneInfo
 
-import entries
-import firestore_service
-import gemini_service as gs
+from dainandini.core import entries
+from dainandini.services import firestore_service, gemini_service as gs
 import pytest
 from conftest import ENTRY
 

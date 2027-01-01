@@ -1,6 +1,6 @@
 """Server entry point: `streamlit run main.py`.
 
-Runs app.py and adds one thing Streamlit's built-in login lacks: when Google
+Runs dainandini/app.py and adds one thing Streamlit's built-in login lacks: when Google
 sign-in is cancelled or fails, the login page is told, so it can say so.
 """
 import runpy
@@ -48,9 +48,9 @@ class SignInResultMiddleware:
         await self.app(scope, receive, send_with_result)
 
 
-app = st.App("app.py", middleware=[Middleware(SignInResultMiddleware)])
+app = st.App("dainandini/app.py", middleware=[Middleware(SignInResultMiddleware)])
 
 if get_script_run_ctx():
     # The host ran this file as a plain script instead of as a server. The page still
     # works; only the message about cancelled sign-ins is missing.
-    runpy.run_path(str(Path(__file__).with_name("app.py")), run_name="__main__")
+    runpy.run_path(str(Path(__file__).parent / "dainandini" / "app.py"), run_name="__main__")

@@ -3,7 +3,7 @@ import base64
 from pathlib import Path
 
 APP_NAME = "Dainandini"
-ASSETS = Path(__file__).resolve().parent / "assets"
+ASSETS = Path(__file__).resolve().parents[2] / "assets"  # in the project root
 LOGO_FILE = ASSETS / "logo.svg"
 LANDSCAPE_FILE = ASSETS / "landscape.webp"
 
