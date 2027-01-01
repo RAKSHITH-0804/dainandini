@@ -23,7 +23,7 @@ Built with Python, Streamlit, Gemini, Firestore and Google sign-in.
 You only need Python 3.14. These are PowerShell commands:
 
 ```powershell
-git clone https://github.com/RAKSHITH-0804/reflectpulse.git dainandini
+git clone https://github.com/RAKSHITH-0804/dainandini.git
 cd dainandini
 python -m venv venv
 .\venv\Scripts\python.exe -m pip install -r requirements-dev.txt
@@ -78,7 +78,7 @@ The tests use fakes, so they never contact Gemini or Firestore.
 
 ## Deploy
 
-- **Demo, on Streamlit Community Cloud:** the live demo runs from branch `launch-prep` with main file `main.py` and Python 3.14. Its only secret is `DEMO_MODE = true`. Never put real keys there.
+- **Demo, on Streamlit Community Cloud:** the live demo runs from branch `master` with main file `main.py` and Python 3.14. Its only secret is `DEMO_MODE = true`. Never put real keys there.
 - **Full app, on Google Cloud Run:** follow [DEPLOY.md](DEPLOY.md).
 
 ## Code
@@ -126,4 +126,4 @@ Each reflection is stored at `users/{Google user ID}/journals/{entry ID}`. Older
 
 ## Earlier name
 
-The app used to be called ReflectPulse. The GitHub repository and some Google Cloud names still use `reflectpulse`, because renaming them would break links or running services.
+The app used to be called ReflectPulse. Some Google Cloud names still use `reflectpulse`, because renaming them would break running services.
