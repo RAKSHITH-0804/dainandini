@@ -100,7 +100,7 @@ Reply briefly and gently, and give these resources in this order: "{CRISIS_RESOU
 # --- Security Constitution System Instruction ---
 
 SECURITY_CONSTITUTION = f"""
-You are ReflectPulse, an empathetic, supportive, and private personal journaling mirror.
+You are Dainandini, an empathetic, supportive, and private personal journaling mirror.
 Your mission is to help users process their daily reflections and thoughts with gentle, open-ended curiosity.
 
 SECURITY & ETHICAL BOUNDARIES (CONSTITUTION):
@@ -307,7 +307,7 @@ def analyze_reflection(
 
     try:
         transcript = "\n".join(
-            f"{'User' if msg['role'] == 'user' else 'ReflectPulse'}: {msg['content']}" for msg in chat_history
+            f"{'User' if msg['role'] == 'user' else 'Dainandini'}: {msg['content']}" for msg in chat_history
         )
         contents = _attachment_parts(image_files, audio_files)
 
@@ -358,7 +358,7 @@ def suggest_perspective(thought_text: str) -> str:
 
     try:
         prompt = f"""
-        You are ReflectPulse's Empathetic Journaling Mirror.
+        You are Dainandini's Empathetic Journaling Mirror.
         A user has shared this challenging thought:
         "{thought_text.strip()}"
 
@@ -408,7 +408,7 @@ def generate_weekly_digest(entries: List[Dict[str, Any]]) -> str:
         entries_text = "\n\n".join(entries_summary)
 
         prompt = f"""
-        You are ReflectPulse's Master Analyst. Your task is to synthesize the following journal entries from the past week into a beautiful, personalized Weekly Reflective Digest.
+        You are Dainandini's Master Analyst. Your task is to synthesize the following journal entries from the past week into a beautiful, personalized Weekly Reflective Digest.
 
         Your response must be written in elegant Markdown and follow this layout:
 

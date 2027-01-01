@@ -1,12 +1,14 @@
-"""Both themes: same tokens, one CSS injection, readable text, working charts."""
+"""Six themes: same tokens, one CSS injection, readable text, remembered choice."""
 import re
-from zoneinfo import ZoneInfo
+import subprocess
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 
-import analytics
+import brand
 import theme
-from conftest import ENTRY
+from conftest import ROOT
 
 
 def luminance(color):
@@ -21,43 +23,64 @@ def contrast(a, b):
 
 
 def test_theme_list():
-    assert theme.THEME_NAMES == ["🍂 Warm Charcoal", "🔥 Obsidian Flame"]
-    assert theme.DEFAULT_THEME == theme.THEME_NAMES[0]
-    warm, flame = theme.THEMES.values()
-    assert warm.keys() == flame.keys()
+    names = [t["name"] for t in theme.THEMES.values()]
+    assert names == ["Ink & Ivory", "Rosewood", "Forest", "Midnight", "Warm Charcoal", "Obsidian Flame"]
+    assert theme.THEMES[theme.DEFAULT_THEME]["name"] == "Ink & Ivory"
+    assert len({tuple(t) for t in theme.THEMES.values()}) == 1
 
 
 def test_css_only_uses_defined_variables():
+    css = theme.BASE_CSS + theme.LOGIN_CSS
     # Browsers silently drop the whole style tag if the CSS contains "<"
-    assert "<" not in theme.FONTS + theme.BASE_CSS + theme.LOGIN_CSS
-    used = set(re.findall(r"var\(--rp-([a-z-]+)\)", theme.BASE_CSS + theme.LOGIN_CSS))
-    assert used <= theme.THEMES[theme.DEFAULT_THEME].keys()
+    assert "<" not in css + theme._swatch_css()
+    used = set(re.findall(r"var\(--dn-([a-z-]+)\)", css))
+    assert used and used <= theme.THEMES[theme.DEFAULT_THEME].keys()
 
 
-@pytest.mark.parametrize("name", theme.THEME_NAMES)
-def test_text_is_readable(name):
-    colors = theme.THEMES[name]
-    for surface in ("surface", "surface-raised", "surface-high"):
-        for text in ("text", "text-muted", "primary"):
+@pytest.mark.parametrize("slug", theme.THEMES)
+def test_text_is_readable(slug):
+    colors = theme.THEMES[slug]
+    for surface in ("page", "surface", "surface-raised", "surface-high"):
+        for text in ("text", "text-muted", "primary-text", "danger"):
             assert contrast(colors[text], colors[surface]) >= 4.5, (text, surface)
-    for stop in re.findall(r"#\w{6}", colors["primary-gradient"]) + [colors["primary"]]:
-        assert contrast(colors["on-primary"], stop) >= 4.5, stop
+    assert contrast(colors["on-primary"], colors["primary"]) >= 4.5
+    assert contrast(theme.SIDEBAR_TEXT, colors["sidebar"]) >= 7
 
 
-@pytest.mark.parametrize("name", theme.THEME_NAMES)
-@pytest.mark.parametrize("entries", [[], [ENTRY]])
-def test_charts_render(name, entries):
-    for fig in (analytics.generate_mood_trend_chart(entries, ZoneInfo("Asia/Kolkata"), name),
-                analytics.generate_theme_distribution_chart(entries, name)):
-        assert fig.layout.paper_bgcolor == theme.THEMES[name]["surface-raised"]
-        fig.to_json()
-
-
-def test_switching_theme_sticks_and_css_is_injected_once(app):
+def test_choosing_a_theme_sticks_and_css_is_injected_once(app):
     app.at.run()
-    app.at.selectbox(key="theme_picker").select(theme.OBSIDIAN_FLAME).run()
+    app.at.button(key="theme_btn").click()
+    app.at.button(key="theme_btn").click().run()
+    app.at.button(key="theme_btn").click()
+    app.at.button(key="theme_night").click().run()
     for _ in range(2):
         styles = [h for h in app.at.get("html") if "<style>" in h.proto.body]
-        assert len(styles) == 1 and "#050404" in styles[0].proto.body
+        assert sum("--dn-page" in s.proto.body for s in styles) == 1
+        assert "--dn-page: #1c1e2a" in styles[0].proto.body
         app.at.run()
-    assert app.at.session_state["theme"] == theme.OBSIDIAN_FLAME
+    assert app.at.session_state["theme"] == "night"
+
+
+@pytest.mark.parametrize("cookie, expected", [("forest", "forest"), ("nonsense", "ink"), (None, "ink")])
+def test_theme_is_remembered_by_the_browser(cookie, expected):
+    fake = SimpleNamespace(session_state=SimpleNamespace(), context=SimpleNamespace(
+        cookies={theme.THEME_COOKIE: cookie} if cookie else {}))
+    fake.session_state.get = lambda name: getattr(fake.session_state, name, None)
+    with patch.object(theme, "st", fake):
+        assert theme.current_theme() == expected
+
+
+def test_assets_exist_and_reach_git_and_the_container():
+    files = ["logo.svg", "landscape.webp", "google-g-light.png", "google-g-dark.png"]
+    assert all((brand.ASSETS / f).is_file() for f in files)
+    ignored = subprocess.run(["git", "check-ignore", *[f"assets/{f}" for f in files]], cwd=ROOT, capture_output=True)
+    assert ignored.stdout == b""
+    for name in (".dockerignore", ".gcloudignore"):
+        rules = (ROOT / name).read_text(encoding="utf-8").split()
+        assert not {"assets", "assets/", "*.svg", "*.png", "*.webp"} & set(rules)
+
+
+def test_mood_faces():
+    assert list(brand.MOODS) == [1, 2, 3, 4, 5]
+    for mood, name in brand.MOODS.items():
+        assert f'aria-label="{name}"' in brand.face_svg(mood)

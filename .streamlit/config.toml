@@ -1,10 +1,10 @@
 [theme]
-base = "dark"
-primaryColor = "#E8B25C"
-backgroundColor = "#1C1917"
-secondaryBackgroundColor = "#2A2420"
-textColor = "#EAE3D8"
-font = "sans serif"
+base = "light"
+primaryColor = "#304f78"
+backgroundColor = "#faf6ec"
+secondaryBackgroundColor = "#fffdf7"
+textColor = "#233857"
+borderColor = "#ded8ca"
 
 [server]
 # Each file is uploaded in its own request, and Cloud Run accepts 32MB per request

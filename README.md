@@ -1,8 +1,8 @@
-# ReflectPulse 🔮
+# Dainandini
 
 A journaling app where you write, speak or share a photo, talk it through with Gemini, and see your moods and themes over time. Built with Streamlit, Gemini, Firestore and Google sign-in.
 
-ReflectPulse is for personal insight. It is not medical or mental health advice, and it is not an emergency service.
+Dainandini is for personal insight. It is not medical or mental health advice, and it is not an emergency service.
 
 ## Features
 
@@ -12,7 +12,7 @@ ReflectPulse is for personal insight. It is not medical or mental health advice,
 - See mood and theme charts, daily streaks and a digest of the past 7 days, in your own time zone.
 - Use Perspective Shift to get a calmer view of a difficult thought.
 - Delete one reflection or all of your data.
-- Choose between two dark themes, on a computer or a phone.
+- Choose between six themes, on a computer or a phone.
 
 ## Run it locally
 
@@ -66,7 +66,7 @@ Run the tests with `.\venv\Scripts\python.exe -m pytest tests`. They use fakes, 
 | `gemini_service.py` | Prompts, crisis instructions, Gemini calls, retries and the fallback model. |
 | `firestore_service.py` | Saves, loads, updates and deletes reflections. |
 | `analytics.py` | Streaks and charts. |
-| `theme.py` | Theme colours and all CSS. |
+| `theme.py`, `brand.py` | Theme colours, all CSS, logo and mood faces. Images are in `assets/`. |
 | `time_utils.py`, `ui_safety.py` | Time zones and HTML escaping. |
 | `config.py` | Reads settings and the Gemini key. |
 

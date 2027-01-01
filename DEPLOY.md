@@ -1,4 +1,6 @@
-# Deploy to Cloud Run
+# Deploy Dainandini to Cloud Run
+
+The service, secrets and service account keep the name `reflectpulse` from before the app was renamed.
 
 Run these in PowerShell, in the project folder. Cloud Run, Cloud Build, Artifact Registry and Secret Manager can cost money, so set a budget alert first. An open browser tab keeps an instance running and billed.
 
@@ -61,7 +63,7 @@ It can only use Firestore and read these two secrets.
 
 ```powershell
 $SA = "reflectpulse-run@$PROJECT_ID.iam.gserviceaccount.com"
-gcloud iam service-accounts create reflectpulse-run --display-name="ReflectPulse on Cloud Run"
+gcloud iam service-accounts create reflectpulse-run --display-name="Dainandini on Cloud Run"
 gcloud projects add-iam-policy-binding $PROJECT_ID --member="serviceAccount:$SA" --role="roles/datastore.user" --condition=None
 gcloud secrets add-iam-policy-binding GEMINI_API_KEY --member="serviceAccount:$SA" --role="roles/secretmanager.secretAccessor"
 gcloud secrets add-iam-policy-binding reflectpulse-secrets-toml --member="serviceAccount:$SA" --role="roles/secretmanager.secretAccessor"
