@@ -129,3 +129,18 @@ def test_main_also_works_as_a_plain_script():
     with patch.object(config, "DEMO_MODE", True), patch.object(theme, "sync_browser"):
         at = AppTest.from_file(str(ROOT / "main.py"), default_timeout=30).run()
     assert not at.exception and demo.BANNER in text(at)
+
+
+def test_why_it_is_a_demo_shows_once_per_visit_and_on_request(at):
+    assert demo.WHY.strip() in text(at)
+    assert at.button(key="view_demo_btn").label == "View demo"
+    links = [link.proto.url for link in at.get("link_button")]
+    assert links == ["https://github.com/RAKSHITH-0804/dainandini", "https://www.linkedin.com/in/rakshith-on"]
+    at.button(key="nav_insights").click().run()
+    assert demo.WHY.strip() not in text(at)
+    at.button(key="about_demo_btn").click().run()
+    assert demo.WHY.strip() in text(at)
+
+
+def test_demo_person(at):
+    assert "Rakshith?" in text(at) and at.button(key="account").label == "Rakshith"

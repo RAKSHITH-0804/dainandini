@@ -249,3 +249,8 @@ def test_composer_is_large_only_on_the_empty_page(app):
         write(app)
     heights = [(call.args[0], call.kwargs["height"]) for call in composer.call_args_list]
     assert set(heights) == {("Tell me about your day…", 90), ("Write a reply…", "content")}
+
+
+def test_the_full_app_has_nothing_from_the_demo(app):
+    app.at.run()
+    assert not {"about_demo_btn", "view_demo_btn"} & {b.key for b in app.at.button}

@@ -303,6 +303,9 @@ body .st-key-topbar_title [data-testid="stText"], body .st-key-topbar_title [dat
 /* In a demo conversation this note stands where the message box would be */
 [data-testid="stElementContainer"]:has(.dn-demo-note) { position: sticky; bottom: 0; margin-top: auto; background: var(--dn-page); z-index: 2; }
 .dn-demo-note { border-top: 1px solid var(--dn-border); color: var(--dn-text-muted); font-size: 13px; line-height: 18px; padding: 8px 0; text-align: center; }
+body [data-testid="stLinkButton"] a { background: var(--dn-surface); border: 1px solid var(--dn-border); border-radius: 10px; color: var(--dn-text); min-height: 42px; }
+body [data-testid="stLinkButton"] a * { color: inherit; }
+body [data-testid="stLinkButton"] a:hover { background: var(--dn-surface-high); }
 .dn-sample { display: inline-block; border: 1px solid var(--dn-gold); border-radius: 999px; color: var(--dn-text); font: 600 12px 'Segoe UI', system-ui, Roboto, Arial, sans-serif; padding: 2px 9px; }
 body .stApp textarea:disabled, body .stApp textarea:disabled::placeholder { -webkit-text-fill-color: var(--dn-text-muted); opacity: 1; cursor: not-allowed; }
 body [data-testid="stPills"] button { background: var(--dn-surface); border: 1px solid var(--dn-border); color: var(--dn-text); }
@@ -436,7 +439,7 @@ body .st-key-moods button p { font-size: 13px; }
     body [data-testid="stMainBlockContainer"] { padding: 0 13px 14px; }
     body .st-key-topbar_title [data-testid="stText"], body .st-key-topbar_title [data-testid="stText"] * { font-size: 15px; }
     body .st-key-topbar button { padding: 6px 9px; min-width: 0; }
-    body .st-key-theme_btn button p { display: none; }
+    body :is(.st-key-theme_btn, .st-key-about_demo_btn) button p { display: none; }
     .st-key-save_btn button :has(> [data-testid="stIconMaterial"]), .st-key-save_btn [data-testid="stIconMaterial"] { display: none; }
     body .st-key-topbar { gap: 0; }
     .st-key-topbar button p { font-size: 13px; }
