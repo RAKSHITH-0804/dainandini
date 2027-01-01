@@ -9,7 +9,9 @@ from datetime import date
 import streamlit as st
 
 import auth
+import config
 import conversation
+import demo
 import entry_list
 import firestore_service
 from brand import MOODS
@@ -79,8 +81,11 @@ def open_entry(entry: dict):
 
 @st.dialog("Search reflections")
 def search_dialog(entries: list, tz):
-    query = st.text_input("Search", key="search_text", label_visibility="collapsed",
-                          placeholder="Search titles, text or places, then press Enter")
+    if config.DEMO_MODE:
+        query = st.pills("Sample searches", demo.SAMPLE_SEARCHES, key="search_sample") or ""
+    else:
+        query = st.text_input("Search", key="search_text", label_visibility="collapsed",
+                              placeholder="Search titles, text or places, then press Enter")
     found = search(entries, query)
     if not found:
         st.caption("Nothing found." if entries else "Saved reflections will appear here.")
@@ -174,6 +179,10 @@ def settings_dialog():
     if st.button(f"Journal theme · {theme_colors()['name']}", key="settings_theme_btn", icon=":material/palette:"):
         request("theme")
         st.rerun()
+    if config.DEMO_MODE:
+        st.markdown("#### About this demo")
+        st.markdown(demo.ABOUT)
+        return
     st.markdown("#### Privacy and data")
     st.markdown(auth.PRIVACY_TEXT)
     with st.container(horizontal=True, key="settings_actions"):

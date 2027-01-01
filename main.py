@@ -3,11 +3,14 @@
 Runs app.py and adds one thing Streamlit's built-in login lacks: when Google
 sign-in is cancelled or fails, the login page is told, so it can say so.
 """
+import runpy
+from pathlib import Path
 from urllib.parse import parse_qs
 
 import streamlit as st
 from starlette.datastructures import MutableHeaders
 from starlette.middleware import Middleware
+from streamlit.runtime.scriptrunner import get_script_run_ctx
 
 CALLBACK_PATH = "/oauth2callback"
 USER_COOKIE = "_streamlit_user"
@@ -46,3 +49,8 @@ class SignInResultMiddleware:
 
 
 app = st.App("app.py", middleware=[Middleware(SignInResultMiddleware)])
+
+if get_script_run_ctx():
+    # The host ran this file as a plain script instead of as a server. The page still
+    # works; only the message about cancelled sign-ins is missing.
+    runpy.run_path(str(Path(__file__).with_name("app.py")), run_name="__main__")

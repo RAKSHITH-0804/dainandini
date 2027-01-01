@@ -4,6 +4,8 @@ from datetime import date, timedelta
 
 import streamlit as st
 
+import config
+import demo
 import gemini_service
 from analytics import average_mood, mood_by_day, streaks
 from entries import entry_day
@@ -31,7 +33,7 @@ def _themes(entries: list) -> str:
     rows = "".join(f"<div><span>{safe_text(name)}</span><b>{n}</b></div>" for name, n in counts.most_common(5))
     rows = rows or '<p class="dn-muted">No themes yet.</p>'
     return (f'<div class="dn-card"><h2>Recurring themes</h2><div class="dn-themes">{rows}</div>'
-            f'<small>Found by Gemini in your saved entries</small></div>')
+            f'<small>{"Made up for this demo" if config.DEMO_MODE else "Found by Gemini in your saved entries"}</small></div>')
 
 
 def render(entries: list, today: date, tz):
@@ -44,10 +46,13 @@ def render(entries: list, today: date, tz):
         _card("Entries", str(len(entries))),
         _card("Average mood", f"{average:.1f} / 5" if average else "–"),
     ]
+    scale = "Moods go from 1 (Awful) to 5 (Great)."
+    if not config.DEMO_MODE:
+        scale += " If you didn’t choose one, Gemini’s estimate is used."
     with st.container(key="page"):
         st.markdown(f"""
             <div class="dn-page"><h1>Insights</h1>
-            <p class="dn-muted">Moods go from 1 (Awful) to 5 (Great). If you didn’t choose one, Gemini’s estimate is used.</p>
+            <p class="dn-muted">{scale}</p>
             <div class="dn-stats">{"".join(cards)}</div>
             <div class="dn-two">{_mood_chart(entries, today, tz)}{_themes(entries)}</div></div>
         """, unsafe_allow_html=True)
@@ -60,14 +65,19 @@ def _digest(entries: list, today: date, tz):
             if (day := entry_day(e, tz)) and today - timedelta(days=6) <= day <= today]
     with st.container(key="digest"):
         st.markdown("## Weekly digest")
-        st.markdown(f"You wrote {len(week)} {'entry' if len(week) == 1 else 'entries'} in the last seven days.")
+        st.markdown(f"{demo.USER['name'] if config.DEMO_MODE else 'You'} wrote {len(week)} {'entry' if len(week) == 1 else 'entries'} in the last seven days.")
         if st.button("Generate digest", key="digest_btn", type="primary", disabled=not week):
-            with st.spinner("Writing your digest…"):
-                try:
-                    state.digest = gemini_service.generate_weekly_digest(week)
-                except AIServiceError as e:
-                    state.digest = None
-                    st.warning(str(e))
+            if config.DEMO_MODE:
+                state.digest = demo.DIGEST
+            else:
+                with st.spinner("Writing your digest…"):
+                    try:
+                        state.digest = gemini_service.generate_weekly_digest(week)
+                    except AIServiceError as e:
+                        state.digest = None
+                        st.warning(str(e))
         if state.get("digest"):
+            if config.DEMO_MODE:
+                st.markdown(demo.SAMPLE, unsafe_allow_html=True)
             # Plain Markdown: Streamlit escapes any HTML in the AI text
             st.markdown(state.digest)

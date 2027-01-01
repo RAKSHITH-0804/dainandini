@@ -3,7 +3,10 @@ from datetime import date
 
 import streamlit as st
 
+import config
 import conversation
+import demo
+import dialogs
 from conversation import AUDIO_TYPES, MAX_TOTAL_MB, PHOTO_TYPES
 from theme import theme_logo
 from ui_safety import safe_text
@@ -18,6 +21,9 @@ LIMITS = f"Up to 20MB per file and {MAX_TOTAL_MB}MB per message"
 
 def _composer(placeholder: str):
     """The message box. Returns when nothing was sent."""
+    if config.DEMO_MODE:
+        st.chat_input("Writing is off in this demo", key="demo_message", height=90, disabled=True)
+        return
     state = st.session_state
     if state.get("attachment_error"):
         st.warning(state.pop("attachment_error"))
@@ -47,8 +53,12 @@ def _welcome(first_name: str, today: date):
         _composer("Tell me about your day…")
         with st.container(key="chips", horizontal=True, horizontal_alignment="center"):
             for i, (label, icon, text) in enumerate(SUGGESTIONS):
-                st.button(label, key=f"chip_{i}", icon=icon, on_click=_use_suggestion, args=(text,))
-    st.markdown(f'<div class="dn-footer">{LIMITS} · For reflection only, not medical advice.</div>', unsafe_allow_html=True)
+                if not config.DEMO_MODE:
+                    st.button(label, key=f"chip_{i}", icon=icon, on_click=_use_suggestion, args=(text,))
+                elif st.button(label, key=f"chip_{i}", icon=icon, help="Open a sample entry"):
+                    dialogs.open_entry(demo.entry_for_chip(i, today))
+    limits = "" if config.DEMO_MODE else f"{LIMITS} · "
+    st.markdown(f'<div class="dn-footer">{limits}For reflection only, not medical advice.</div>', unsafe_allow_html=True)
 
 
 def _show_files(files: list):
@@ -67,6 +77,8 @@ def _show_files(files: list):
 def _show_message(message: dict):
     user = message["role"] == "user"
     with st.chat_message("user" if user else "assistant", avatar=None if user else theme_logo()):
+        if config.DEMO_MODE and not user:
+            st.markdown(demo.SAMPLE, unsafe_allow_html=True)
         st.markdown(message["content"].replace("\n", "  \n"))
         if message.get("files"):
             _show_files(message["files"])

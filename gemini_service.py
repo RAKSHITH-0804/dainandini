@@ -1,12 +1,12 @@
 """Gemini: chat, reflection analysis, Perspective Shift and the weekly digest."""
 import logging
-import time
 from io import BytesIO
 from typing import Any, Dict, List, Optional
 
+import httpx
 import pillow_heif
 from google import genai
-from google.genai import errors, types
+from google.genai import types
 from PIL import Image
 from pydantic import BaseModel, Field, ValidationError
 
@@ -17,8 +17,12 @@ from entries import entry_mood
 logger = logging.getLogger(__name__)
 pillow_heif.register_heif_opener()
 
-PRIMARY_MODEL = "gemini-3.6-flash"
-FALLBACK_MODEL = "gemini-3.5-flash-lite"  # used when the primary model is busy or retired
+PRIMARY_MODEL = "gemini-3.5-flash-lite"
+FALLBACK_MODEL = "gemini-3.6-flash"  # used when the primary model is slow, busy or retired
+
+# Each model gets one attempt, so a reply takes at most twice this long
+TEXT_TIMEOUT_SECONDS = 15
+FILES_TIMEOUT_SECONDS = 60
 USER_FACING_BUSY_MESSAGE = (
     "The AI companion is busy right now. Please try again in a few seconds."
 )
@@ -136,7 +140,7 @@ def get_gemini_client() -> Optional[genai.Client]:
     Initializes and returns the Google Gen AI client if the API key is available.
     """
     if not GEMINI_API_KEY:
-        logger.warning("GEMINI_API_KEY is missing. Gemini client initialization skipped.")
+        logger.info("No Gemini key (always so in demo mode). Gemini is off.")
         return None
     try:
         return genai.Client(api_key=GEMINI_API_KEY)
@@ -147,59 +151,36 @@ def get_gemini_client() -> Optional[genai.Client]:
 # Initialize global client
 client = get_gemini_client()
 
-# --- Retries and Fallback ---
+# --- Time Limits and Fallback ---
 
 def is_transient_error(exc: Exception) -> bool:
-    """
-    Checks if an exception represents a transient Google API error, specifically
-    HTTP 503 (UNAVAILABLE) or HTTP 429 (RESOURCE_EXHAUSTED / Rate Limit).
-    """
-    if isinstance(exc, errors.APIError):
-        if exc.code in (429, 503):
-            return True
-        status_str = (exc.status or "").upper()
-        if "RESOURCE_EXHAUSTED" in status_str or "UNAVAILABLE" in status_str:
-            return True
-
-    err_text = str(exc).upper()
-    if any(keyword in err_text for keyword in ["503", "429", "UNAVAILABLE", "RESOURCE_EXHAUSTED", "HIGH DEMAND", "OVERLOADED"]):
-        return True
-
-    return False
+    """True when Gemini is slow, busy or unreachable right now, so trying again may work."""
+    return isinstance(exc, httpx.TransportError) or getattr(exc, "code", None) in (408, 429, 500, 502, 503, 504)
 
 
 def _should_try_fallback(exc: Exception) -> bool:
-    """True when another model may work: this one is busy, or no longer exists."""
+    """True when another model may work: this one has a passing problem, or no longer exists."""
     return is_transient_error(exc) or getattr(exc, "code", None) == 404
 
 
-def _call_with_retry(call: Any, max_attempts: int = 3) -> Any:
-    """Run `call`, waiting and retrying while Gemini is busy. Other errors raise at once."""
-    for attempt in range(1, max_attempts + 1):
-        try:
-            return call()
-        except Exception as e:
-            if not is_transient_error(e) or attempt == max_attempts:
-                raise
-            delay = 1.5 * attempt
-            logger.warning(f"Gemini is busy (attempt {attempt}/{max_attempts}). Retrying in {delay:.1f}s.")
-            time.sleep(delay)
+def _one_attempt(config: types.GenerateContentConfig, has_files: bool) -> types.GenerateContentConfig:
+    """The same config with a time limit and no automatic retries."""
+    seconds = FILES_TIMEOUT_SECONDS if has_files else TEXT_TIMEOUT_SECONDS
+    return config.model_copy(update={"http_options": types.HttpOptions(
+        timeout=seconds * 1000, retry_options=types.HttpRetryOptions(attempts=1),
+    )})
 
 
-def generate_content_with_retry(contents: Any, config: types.GenerateContentConfig) -> Any:
+def generate_content(contents: Any, config: types.GenerateContentConfig, has_files: bool = False) -> Any:
     """Generate content with the primary model, then with the fallback model if needed."""
-    def generate(model: str) -> Any:
-        return _call_with_retry(
-            lambda: client.models.generate_content(model=model, contents=contents, config=config)
-        )
-
+    config = _one_attempt(config, has_files)
     try:
-        return generate(PRIMARY_MODEL)
+        return client.models.generate_content(model=PRIMARY_MODEL, contents=contents, config=config)
     except Exception as e:
         if not _should_try_fallback(e):
             raise
-        logger.warning(f"{PRIMARY_MODEL} is unavailable; using {FALLBACK_MODEL}.")
-        return generate(FALLBACK_MODEL)
+        logger.warning(f"{PRIMARY_MODEL} failed ({type(e).__name__}); using {FALLBACK_MODEL}.")
+        return client.models.generate_content(model=FALLBACK_MODEL, contents=contents, config=config)
 
 
 def _require_text(response: Any) -> str:
@@ -238,24 +219,25 @@ def send_chat_message(
         _log_failure("Preparing chat attachments", e)
         raise AIServiceError("One of your attachments couldn't be read.") from e
 
+    config = _one_attempt(CHAT_CONFIG, has_files=bool(attachments))
     try:
         try:
-            response = _call_with_retry(lambda: chat_session.send_message(message_content))
+            response = chat_session.send_message(message_content, config=config)
         except Exception as e:
             if not _should_try_fallback(e):
                 raise
-            logger.warning(f"{PRIMARY_MODEL} is unavailable; using {FALLBACK_MODEL} for this reply.")
-            response = _reply_with_fallback(chat_session, message_content)
+            logger.warning(f"{PRIMARY_MODEL} failed ({type(e).__name__}); using {FALLBACK_MODEL} for this reply.")
+            response = _reply_with_fallback(chat_session, message_content, config)
         return _require_text(response)
     except Exception as e:
         _log_failure("Chat reply", e)
         raise _friendly_error(e) from e
 
-def _reply_with_fallback(chat_session: Any, message_content: Any) -> Any:
+def _reply_with_fallback(chat_session: Any, message_content: Any, config: types.GenerateContentConfig) -> Any:
     """Answer with the fallback model and add the exchange to the original chat."""
     history = chat_session.get_history(curated=True)
-    fallback_chat = client.chats.create(model=FALLBACK_MODEL, config=CHAT_CONFIG, history=history)
-    response = _call_with_retry(lambda: fallback_chat.send_message(message_content))
+    fallback_chat = client.chats.create(model=FALLBACK_MODEL, config=config, history=history)
+    response = fallback_chat.send_message(message_content)
     user_turn, *reply = fallback_chat.get_history()[len(history):]
     chat_session.record_history(user_turn, reply, is_valid=bool(getattr(response, "text", None)))
     return response
@@ -347,13 +329,14 @@ def analyze_reflection(
         """
         contents.append(prompt)
 
-        response = generate_content_with_retry(
+        response = generate_content(
             contents=contents,
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
                 response_schema=ReflectionResponse,
                 temperature=0.2,
             ),
+            has_files=len(contents) > 1,  # the prompt itself is one part
         )
 
         return ReflectionResponse.model_validate_json(response.text)
@@ -381,7 +364,7 @@ def suggest_perspective(thought_text: str) -> str:
         Keep the tone warm, friendly, and non-prescriptive.
         """
 
-        response = generate_content_with_retry(
+        response = generate_content(
             contents=prompt,
             config=types.GenerateContentConfig(
                 temperature=0.7,
@@ -450,7 +433,7 @@ def generate_weekly_digest(entries: List[Dict[str, Any]]) -> str:
         {entries_text}
         """
 
-        response = generate_content_with_retry(
+        response = generate_content(
             contents=prompt,
             config=types.GenerateContentConfig(
                 temperature=0.6,

@@ -46,6 +46,28 @@ Git ignores `.env`, `secrets.toml` and the service account key. Never commit the
 
 Run the tests with `.\venv\Scripts\python.exe -m pytest tests`. They use fakes, so they never contact Gemini or Firestore.
 
+## Public demo
+
+Set `DEMO_MODE` to `true` to run a read-only demo with made-up entries:
+
+```powershell
+$env:DEMO_MODE = "true"; .\venv\Scripts\python.exe -m streamlit run main.py
+```
+
+It needs no login, Firestore, Gemini or other setting, and ignores them if they exist. Visitors can look at entries, insights, the calendar and sample searches, and change the theme. They can't write, upload, save or delete. Replies are written by hand and labelled "Sample". The content is in `demo.py`.
+
+To turn it off again in the same window, run `Remove-Item Env:DEMO_MODE`.
+
+### Streamlit Community Cloud
+
+Deploy branch `launch-prep` with main file `main.py` and Python 3.14. In **Advanced settings → Secrets**, enter only:
+
+```toml
+DEMO_MODE = true
+```
+
+Never put real keys there for the demo. For the full app, use Cloud Run as described in [DEPLOY.md](DEPLOY.md).
+
 ## Settings
 
 | Where | Name | Purpose |
@@ -54,6 +76,7 @@ Run the tests with `.\venv\Scripts\python.exe -m pytest tests`. They use fakes, 
 | `.env` or environment | `GCP_PROJECT_ID` | Project that holds the `GEMINI_API_KEY` secret. |
 | `.env` | `FIREBASE_APPLICATION_CREDENTIALS` | Path to the service account key, for local use only. |
 | `.env` | `APP_ENV=development` | Optional. Shows a sandbox login without Google. Ignored on Cloud Run. |
+| `.env`, environment or `secrets.toml` | `DEMO_MODE` | `true` runs the public read-only demo. Off by default. |
 | `secrets.toml` | `[auth]` | Google sign-in settings. |
 | `.streamlit/config.toml` | `maxUploadSize` | Upload limit per file, in MB. |
 
@@ -69,6 +92,7 @@ Run the tests with `.\venv\Scripts\python.exe -m pytest tests`. They use fakes, 
 | `entries.py`, `entry_list.py`, `analytics.py` | Reading, searching, listing and counting saved entries. |
 | `auth.py` | Login page, sign-in and sign-out. |
 | `gemini_service.py` | Prompts, crisis instructions, Gemini calls, retries and the fallback model. |
+| `demo.py` | Made-up entries and sample replies for the public demo. |
 | `firestore_service.py` | Saves, loads, updates and deletes reflections. |
 | `theme.py`, `brand.py` | Theme colours, all CSS, logo and mood faces. Images are in `assets/`. |
 | `time_utils.py`, `ui_safety.py` | Time zones and HTML escaping. |
@@ -92,6 +116,7 @@ Older entries may lack the newer fields, and the app handles that.
 
 ## Known limits
 
+- Replies come from `gemini-3.5-flash-lite`, or from `gemini-3.6-flash` if that fails. Each gets one attempt: about 15 seconds for text, 60 with files.
 - Files can be up to 20MB each, with at most 10 photos, 10 voice notes and 60MB in total per message.
 - An unsaved conversation is lost when the page is refreshed or the connection to the server is reset.
 - If Gemini is unavailable, a reflection is saved without AI insights. Save it again later to add them.

@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 import firebase_admin
 from firebase_admin import credentials, firestore
 
-from config import FIREBASE_KEY_PATH
+from config import DEMO_MODE, FIREBASE_KEY_PATH
 
 logger = logging.getLogger(__name__)
 
@@ -33,7 +33,7 @@ def initialize_firebase():
         return None
 
 
-db = initialize_firebase()
+db = None if DEMO_MODE else initialize_firebase()  # without it, every function here refuses to run
 
 
 def _journals(user_id: str):
