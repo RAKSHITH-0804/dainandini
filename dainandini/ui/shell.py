@@ -3,11 +3,11 @@ from datetime import date
 
 import streamlit as st
 
-import config
-import dialogs
-from brand import APP_NAME
-from entries import entry_title, grouped
-from theme import theme_logo
+from dainandini.core import config
+from dainandini.core.brand import APP_NAME
+from dainandini.core.entries import entry_title, grouped
+from dainandini.ui import dialogs
+from dainandini.ui.theme import theme_logo
 
 PAGES = {
     "insights": ("Insights", ":material/bar_chart:"),

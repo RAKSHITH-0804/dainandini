@@ -1,12 +1,12 @@
 """Perspective Shift: a gentle second look at a difficult thought."""
 import streamlit as st
 
-import config
-import demo
-import gemini_service
-import helplines
-from gemini_service import AIServiceError
-from ui_safety import safe_multiline
+from dainandini.core import config
+from dainandini.core.ui_safety import safe_multiline
+from dainandini.services import gemini_service
+from dainandini.services.gemini_service import AIServiceError
+from dainandini.demo import content as demo
+from dainandini.ui import helplines
 
 
 def render():

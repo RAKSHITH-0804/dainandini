@@ -6,8 +6,8 @@ from unittest.mock import patch
 
 import pytest
 
-import brand
-import theme
+from dainandini.core import brand
+from dainandini.ui import theme
 from conftest import ROOT
 
 

@@ -4,13 +4,13 @@ from datetime import date, timedelta
 
 import streamlit as st
 
-import config
-import demo
-import gemini_service
-from analytics import average_mood, mood_by_day, streaks
-from entries import entry_day
-from gemini_service import AIServiceError
-from ui_safety import safe_text
+from dainandini.core import config
+from dainandini.core.analytics import average_mood, mood_by_day, streaks
+from dainandini.core.entries import entry_day
+from dainandini.core.ui_safety import safe_text
+from dainandini.services import gemini_service
+from dainandini.services.gemini_service import AIServiceError
+from dainandini.demo import content as demo
 
 
 def _card(title: str, value: str) -> str:

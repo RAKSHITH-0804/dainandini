@@ -7,10 +7,8 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-import analytics
-import auth
-import entries
-import time_utils
+from dainandini.core import analytics, entries, time_utils
+from dainandini.ui.screens import login
 from main import SignInResultMiddleware
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -80,6 +78,6 @@ def test_login_page_explains_the_result(app, result):
     app.at.session_state["authenticated"] = False
     app.at.query_params["signin"] = result
     app.at.run()
-    expected = [auth.SIGN_IN_RESULT_MESSAGES[result]] if result in auth.SIGN_IN_RESULT_MESSAGES else []
+    expected = [login.SIGN_IN_RESULT_MESSAGES[result]] if result in login.SIGN_IN_RESULT_MESSAGES else []
     assert [w.value for w in app.at.warning] == expected
     assert "signin" not in app.at.query_params

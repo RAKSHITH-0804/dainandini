@@ -10,10 +10,10 @@ from google.genai import types
 from PIL import Image
 from pydantic import BaseModel, Field, ValidationError
 
-from brand import MOODS
-from config import GEMINI_API_KEY
-from entries import entry_mood
-from prompts import (
+from dainandini.core.brand import MOODS
+from dainandini.core.config import GEMINI_API_KEY
+from dainandini.core.entries import entry_mood
+from dainandini.services.prompts import (
     CHAT_INSTRUCTION, DIGEST_INSTRUCTION, PERSPECTIVE_INSTRUCTION, analysis_prompt, digest_prompt, perspective_prompt,
 )
 

@@ -2,7 +2,7 @@
 from datetime import date, timedelta
 from typing import Dict, List, Optional, Set, Tuple
 
-from entries import Entry, entry_day, entry_mood
+from dainandini.core.entries import Entry, entry_day, entry_mood
 
 
 def streaks(days: Set[date], today: date) -> Tuple[int, int]:

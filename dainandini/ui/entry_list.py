@@ -1,9 +1,9 @@
 """A list of entries with mood face, title, excerpt and date, used by search and the calendar."""
 import streamlit as st
 
-from brand import face_svg
-from entries import entry_day, entry_mood, entry_text, entry_title
-from ui_safety import safe_text
+from dainandini.core.brand import face_svg
+from dainandini.core.entries import entry_day, entry_mood, entry_text, entry_title
+from dainandini.core.ui_safety import safe_text
 
 # Shown when an entry has no mood
 NO_MOOD = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">'

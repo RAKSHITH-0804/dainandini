@@ -14,11 +14,8 @@ from google import genai
 from google.genai import types
 from PIL import Image
 
-import config
-import conversation
-import firestore_service
-import gemini_service as gs
-import prompts
+from dainandini.core import config
+from dainandini.services import conversation, firestore_service, gemini_service as gs, prompts
 from conftest import ROOT
 
 

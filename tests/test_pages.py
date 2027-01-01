@@ -3,9 +3,9 @@ from datetime import datetime, timedelta
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
-import auth
-import analytics
-import gemini_service as gs
+from dainandini.core import analytics
+from dainandini.services import gemini_service as gs
+from dainandini.ui.screens import login
 
 IST = ZoneInfo("Asia/Kolkata")
 
@@ -65,7 +65,7 @@ def test_perspective_failure_is_friendly(app):
 def test_settings(app):
     app.at.run()
     app.at.button(key="account").click().run()
-    assert auth.PRIVACY_TEXT.strip() in [m.value for m in app.at.markdown]
+    assert login.PRIVACY_TEXT.strip() in [m.value for m in app.at.markdown]
     app.at.button(key="account").click()
     app.at.button(key="delete_all_btn").click().run()
     assert app.at.text_input(key="delete_all_text")

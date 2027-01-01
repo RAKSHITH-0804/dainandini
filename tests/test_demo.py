@@ -8,12 +8,10 @@ from unittest.mock import patch
 import pytest
 from streamlit.testing.v1 import AppTest
 
-import config
-import demo
-import entries
-import firestore_service
-import gemini_service as gs
-import theme
+from dainandini.core import config, entries
+from dainandini.services import firestore_service, gemini_service as gs
+from dainandini.demo import content as demo
+from dainandini.ui import theme
 from conftest import ROOT
 
 
@@ -30,7 +28,7 @@ def at():
         patches = [patch.object(module, name, **refuse) for module, name in services]
         for p in patches:
             p.start()
-        yield AppTest.from_file(str(ROOT / "app.py"), default_timeout=30).run()
+        yield AppTest.from_file(str(ROOT / "dainandini" / "app.py"), default_timeout=30).run()
         for p in patches:
             p.stop()
 
@@ -117,7 +115,7 @@ def test_demo_never_looks_for_keys_or_a_database():
         "stop = AssertionError('the demo must not call this')\n"
         "with patch('google.cloud.secretmanager.SecretManagerServiceClient', side_effect=stop), "
         "patch('firebase_admin.initialize_app', side_effect=stop), patch('google.genai.Client', side_effect=stop):\n"
-        "    import config, firestore_service, gemini_service\n"
+        "    from dainandini.core import config; from dainandini.services import firestore_service, gemini_service\n"
         "print(config.DEMO_MODE, config.GEMINI_API_KEY, firestore_service.db, gemini_service.client)\n"
     )
     env = {**os.environ, "DEMO_MODE": "true", "GEMINI_API_KEY": "x", "GCP_PROJECT_ID": "x", "PYTHONPATH": str(ROOT)}

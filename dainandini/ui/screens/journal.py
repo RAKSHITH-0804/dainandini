@@ -3,14 +3,13 @@ from datetime import date
 
 import streamlit as st
 
-import config
-import conversation
-import demo
-import dialogs
-import helplines
-from conversation import AUDIO_TYPES, MAX_TOTAL_MB, PHOTO_TYPES
-from theme import theme_logo
-from ui_safety import safe_text
+from dainandini.core import config
+from dainandini.core.ui_safety import safe_text
+from dainandini.services import conversation
+from dainandini.services.conversation import AUDIO_TYPES, MAX_TOTAL_MB, PHOTO_TYPES
+from dainandini.demo import content as demo
+from dainandini.ui import dialogs, helplines
+from dainandini.ui.theme import theme_logo
 
 SUGGESTIONS = [
     ("How was my day?", ":material/light_mode:", "Today I felt "),
