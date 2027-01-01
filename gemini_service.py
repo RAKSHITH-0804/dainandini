@@ -1,26 +1,20 @@
-import json
-from io import BytesIO
+"""Gemini: chat, reflection analysis, Perspective Shift and the weekly digest."""
 import logging
 import time
-from typing import List, Dict, Any, Optional
-# pyrefly: ignore [missing-import]
-from PIL import Image
-# pyrefly: ignore [missing-import]
+from io import BytesIO
+from typing import Any, Dict, List, Optional
+
 import pillow_heif
-# pyrefly: ignore [missing-import]
-from pydantic import BaseModel, Field, ValidationError
-# pyrefly: ignore [missing-import]
 from google import genai
-# pyrefly: ignore [missing-import]
-from google.genai import types
-# pyrefly: ignore [missing-import]
-from google.genai import errors
+from google.genai import errors, types
+from PIL import Image
+from pydantic import BaseModel, Field, ValidationError
+
 from config import GEMINI_API_KEY
 
 logger = logging.getLogger(__name__)
 pillow_heif.register_heif_opener()
 
-# --- Model & Resilience Configuration ---
 PRIMARY_MODEL = "gemini-3.6-flash"
 FALLBACK_MODEL = "gemini-3.5-flash-lite"  # used when the primary model is busy or retired
 USER_FACING_BUSY_MESSAGE = (
@@ -142,7 +136,7 @@ def get_gemini_client() -> Optional[genai.Client]:
 # Initialize global client
 client = get_gemini_client()
 
-# --- Transient Error Detection & Exponential Backoff Retry Helpers ---
+# --- Retries and Fallback ---
 
 def is_transient_error(exc: Exception) -> bool:
     """
@@ -205,6 +199,13 @@ def _require_text(response: Any) -> str:
     return text
 
 
+def _attachment_parts(image_files: Optional[list], audio_files: Optional[list]) -> List[types.Part]:
+    """Turn (bytes, MIME type) pairs into Gemini message parts."""
+    files = [prepare_image_for_gemini(data, mime) for data, mime in image_files or []]
+    files += audio_files or []
+    return [types.Part.from_bytes(data=data, mime_type=mime) for data, mime in files]
+
+
 def send_chat_message(
     chat_session: Any,
     message: str,
@@ -220,14 +221,8 @@ def send_chat_message(
         raise _friendly_error()
 
     try:
-        message_content = message
-        if image_files or audio_files:
-            message_content = [message]
-            for data, mime_type in image_files or []:
-                data, mime_type = prepare_image_for_gemini(data, mime_type)
-                message_content.append(types.Part.from_bytes(data=data, mime_type=mime_type))
-            for data, mime_type in audio_files or []:
-                message_content.append(types.Part.from_bytes(data=data, mime_type=mime_type))
+        attachments = _attachment_parts(image_files, audio_files)
+        message_content = [message, *attachments] if attachments else message
     except Exception as e:
         _log_failure("Preparing chat attachments", e)
         raise AIServiceError("One of your attachments couldn't be read. Please remove it and try again.") from e
@@ -294,23 +289,16 @@ def create_chat_session(
         _log_failure("Creating the chat session", e)
         return None
 
-# --- Structured AI Output & Analytics Extraction ---
+# --- Reflection Analysis ---
 
 def analyze_reflection(
     chat_history: List[Dict[str, str]],
-    audio_bytes: Optional[bytes] = None,
-    audio_mime_type: str = "audio/wav",
-    image_bytes: Optional[bytes] = None,
-    image_mime_type: str = "image/jpeg",
     context_hint: Optional[str] = None,
     audio_files: Optional[List[Any]] = None,
-    image_files: Optional[List[Any]] = None
+    image_files: Optional[List[Any]] = None,
 ) -> ReflectionResponse:
     """
-    Analyzes the chat history, attached multimodal media (voice note/photo),
-    and contextual cues to generate a structured JSON reflection including
-    location tagging and a supportive perspective note.
-    Utilizes exponential backoff retries and fallback models for resilience.
+    Turn a conversation and its attachments into a mood, themes and insights.
     Raises AIServiceError on failure; it never invents a mood or score.
     """
     if not client:
@@ -318,31 +306,10 @@ def analyze_reflection(
         raise _friendly_error()
 
     try:
-        # Construct transcript text from chat history
-        transcript_lines = []
-        for msg in chat_history:
-            role = "User" if msg["role"] == "user" else "ReflectPulse"
-            transcript_lines.append(f"{role}: {msg['content']}")
-        transcript = "\n".join(transcript_lines)
-
-        # Assemble multimodal contents list
-        contents: List[Any] = []
-
-        # 1. Attach multimodal image parts if provided
-        if image_files:
-            for image_data, image_type in image_files:
-                image_data, image_type = prepare_image_for_gemini(image_data, image_type)
-                contents.append(types.Part.from_bytes(data=image_data, mime_type=image_type))
-        elif image_bytes:
-            image_bytes, image_mime_type = prepare_image_for_gemini(image_bytes, image_mime_type)
-            contents.append(types.Part.from_bytes(data=image_bytes, mime_type=image_mime_type))
-
-        # 2. Attach multimodal audio parts if provided
-        if audio_files:
-            for audio_data, audio_type in audio_files:
-                contents.append(types.Part.from_bytes(data=audio_data, mime_type=audio_type))
-        elif audio_bytes:
-            contents.append(types.Part.from_bytes(data=audio_bytes, mime_type=audio_mime_type))
+        transcript = "\n".join(
+            f"{'User' if msg['role'] == 'user' else 'ReflectPulse'}: {msg['content']}" for msg in chat_history
+        )
+        contents = _attachment_parts(image_files, audio_files)
 
         hint_prompt = f"User indicated location/context preference: '{context_hint}'." if context_hint else "Infer the location/context from the text, photo, and voice tone."
 
@@ -374,26 +341,17 @@ def analyze_reflection(
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
                 response_schema=ReflectionResponse,
-                temperature=0.2, # Low temperature for structured analysis consistency
+                temperature=0.2,
             ),
         )
 
-        # Parse response using standard Pydantic validation
-        result = ReflectionResponse.model_validate_json(response.text)
-        return result
+        return ReflectionResponse.model_validate_json(response.text)
     except Exception as e:
         _log_failure("Reflection analysis", e)
         raise _friendly_error(e) from e
 
 def suggest_perspective(thought_text: str) -> str:
-    """
-    Takes a challenging reflection and offers a gentle, compassionate
-    alternative perspective to encourage personal insight.
-    Employs exponential backoff retries and fallback models.
-    """
-    if not thought_text or not thought_text.strip():
-        return "Please enter a thought or reflection you'd like to explore from a new angle."
-
+    """Offer a gentle alternative view of a difficult thought."""
     if not client:
         logger.error("Perspective Shift skipped: Gemini client is not initialized.")
         raise _friendly_error()
@@ -427,27 +385,15 @@ def suggest_perspective(thought_text: str) -> str:
         _log_failure("Perspective Shift", e)
         raise _friendly_error(e) from e
 
-# Backward-compatibility alias
-reframe_thought = suggest_perspective
-
-# --- Weekly AI Digest Synthesis Engine ---
+# --- Weekly Digest ---
 
 def generate_weekly_digest(entries: List[Dict[str, Any]]) -> str:
-    """
-    Aggregates journal entries from the past week and generates a cohesive,
-    reflective weekly digest summarizing mood trends, key themes, progress,
-    and recommended reflective prompt exercises.
-    Utilizes exponential backoff retries and fallback models.
-    """
+    """Write a Markdown summary of the given entries' moods, themes and progress."""
     if not client:
         logger.error("Weekly digest skipped: Gemini client is not initialized.")
         raise _friendly_error()
-    
-    if not entries:
-        return "No journal entries found for this week to generate a digest."
 
     try:
-        # Create a textual representation of the past week's entries
         entries_summary = []
         for i, entry in enumerate(entries):
             date_str = str(entry.get("created_at"))[:10]
@@ -458,28 +404,28 @@ def generate_weekly_digest(entries: List[Dict[str, Any]]) -> str:
                 f"- Theme Tags: {', '.join(entry.get('theme_tags', []))}\n"
                 f"- Content excerpt: {str(entry.get('content', ''))[:300]}..."
             )
-        
+
         entries_text = "\n\n".join(entries_summary)
 
         prompt = f"""
         You are ReflectPulse's Master Analyst. Your task is to synthesize the following journal entries from the past week into a beautiful, personalized Weekly Reflective Digest.
-        
+
         Your response must be written in elegant Markdown and follow this layout:
-        
+
         # Weekly Reflective Digest 🌌
-        
+
         ### 📈 Mood Trajectory & Synthesis
         (Summarize the emotional flow of the week, analyzing mood score changes and emotional progression. Be encouraging.)
-        
+
         ### 🔍 Recurring Themes & Core Topics
         (Discuss the major themes and areas of life that occupied the user's mind, such as work, health, relationships, or personal growth.)
-        
+
         ### 🌱 Progress & Key Insights
         (Highlight moments of breakthrough, gratitude, self-awareness, or emotional resilience shown in their writings.)
-        
+
         ### 🧩 Recommended Reflection Exercise
         (Offer one tailored, deep reflective prompt or creative journaling exercise based on their week's trends to write about next.)
-        
+
         ---
         Here are the user's entries:
         {entries_text}
