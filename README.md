@@ -4,7 +4,7 @@ ReflectPulse is a private AI journaling app built with Streamlit. It lets a user
 
 ## Features
 
-- Google OAuth 2.0 sign-in using an authorization-code flow and Google ID token verification.
+- Google sign-in using Streamlit's built-in OpenID Connect login, including OAuth `state` and ID token checks.
 - Multi-turn Gemini chat sessions using `gemini-3.6-flash`.
 - Supports up to 10 file uploads per message across all common image formats (JPG, PNG, HEIC, WEBP, GIF, BMP) and audio formats (WAV, MP3, M4A, MP4, AAC, OGG, FLAC, WEBM), analyzed directly by Gemini in live conversation.
 - Structured reflection analysis using the Pydantic `ReflectionResponse` model in `gemini_service.py`, including a summary, mood category, mood score, theme tags, reflection prompt, location tag, and optional perspective note.
@@ -17,14 +17,14 @@ ReflectPulse is a private AI journaling app built with Streamlit. It lets a user
 
 ## Architecture
 
-The browser connects to the Streamlit application in `app.py`. Unauthenticated users are sent through the OAuth flow implemented in `auth.py`. After Google identity verification, `app.py` creates a Gemini chat session and uses `gemini_service.py` for chat replies, multimodal reflection analysis, Perspective Shift responses, and weekly digest generation. Journal reads and writes go through `firestore_service.py`, which addresses each user’s journal subcollection. `config.py` resolves `GEMINI_API_KEY` from Google Cloud Secret Manager first, then from an environment variable or Streamlit secrets.
+The browser connects to the Streamlit application in `app.py`. Unauthenticated users are sent to Google through Streamlit's `st.login()`, started from `auth.py`. After Google identity verification, `app.py` creates a Gemini chat session and uses `gemini_service.py` for chat replies, multimodal reflection analysis, Perspective Shift responses, and weekly digest generation. Journal reads and writes go through `firestore_service.py`, which addresses each user’s journal subcollection. `config.py` resolves `GEMINI_API_KEY` from Google Cloud Secret Manager first, then from an environment variable or Streamlit secrets.
 
 ```text
 Browser
   |
   v
 Streamlit app (app.py)
-  |-- auth.py ---------------------- Google OAuth code exchange and ID token verification
+  |-- auth.py ---------------------- Google sign-in through Streamlit st.login()
   |-- gemini_service.py ------------ Gemini chat and reflection generation
   |-- firestore_service.py --------- Per-user Firestore reads and writes
   |-- analytics.py ------------------ Streaks and Plotly charts
@@ -42,13 +42,14 @@ The application uses Firebase Admin SDK for server-side Firestore access. `fires
 | File | Description |
 | --- | --- |
 | `app.py` | Main Streamlit UI, authentication guard, chat flow, attachment capture, journal save flow, history loading, and page tabs. |
-| `auth.py` | Google OAuth authorization URL, authorization-code exchange, Google ID token verification, Streamlit session state, login, and logout. |
+| `auth.py` | Login page, Google sign-in through Streamlit's `st.login()`, session state, and logout. |
+| `ui_safety.py` | Escapes user- and AI-written text before it is placed inside HTML. |
 | `config.py` | Loads environment variables and resolves `GEMINI_API_KEY` from Secret Manager, the environment, or Streamlit secrets. |
 | `firestore_service.py` | Firebase Admin initialization and tenant-scoped CRUD operations for journal entries. |
 | `gemini_service.py` | Gemini client creation, chat sessions, retry handling, structured reflection analysis, Perspective Shift generation, and weekly digest generation. |
 | `analytics.py` | Current/max streak calculation and Plotly mood and theme chart generation. |
 | `Dockerfile` | Builds a Python 3.11 container and starts Streamlit on port 8080 for container deployment. |
-| `requirements.txt` | Runtime dependencies: Streamlit, Plotly, pandas, Google Gen AI, Firebase Admin, Secret Manager, dotenv, Google Auth, and requests. |
+| `requirements.txt` | Runtime dependencies: Streamlit, Plotly, pandas, Google Gen AI, Firebase Admin, Secret Manager, dotenv, and Google Auth. |
 
 ## Data model
 
@@ -80,7 +81,9 @@ The service also accepts additional keys from `entry_data` because it expands th
 
 ## Firestore security rules
 
-These rules allow an authenticated user to read, write, or delete documents only under their own `users/{userId}/journals/{journalId}` path, where `userId` must match `request.auth.uid`. Deploy these rules to the Firebase project alongside the app so isolation is enforced server-side, not only in application code: `firebase deploy --only firestore:rules`.
+These rules only control direct access from browser or mobile Firebase clients. **They do not control this app.** ReflectPulse reads and writes Firestore through the Firebase Admin SDK, which bypasses security rules. Separation between users is done by the server code in `firestore_service.py`, which builds every path from the signed-in user's Google ID.
+
+Deploy the rules anyway, so that nobody can reach the database directly with a Firebase client: `firebase deploy --only firestore:rules`.
 
 ```text
 rules_version = '2';
@@ -129,20 +132,19 @@ pip install -r requirements.txt
 
 ### 3. Configure environment variables
 
-Create a `.env` file in the project directory for local development. `config.py` and `auth.py` read these variables:
+Create a `.env` file in the project directory for local development. `config.py` reads these variables:
 
 ```dotenv
 GCP_PROJECT=your-google-cloud-project-id
 GEMINI_API_KEY=your-gemini-api-key
 FIREBASE_APPLICATION_CREDENTIALS=C:\path\to\service-account.json
-GOOGLE_CLIENT_ID=your-oauth-client-id
-GOOGLE_CLIENT_SECRET=your-oauth-client-secret
-REDIRECT_URI=http://localhost:8501
 ```
+
+Google sign-in settings go in `.streamlit/secrets.toml`. Copy `.streamlit/secrets.toml.example` to that name and fill in your values. The file is ignored by Git. `cookie_secret` must be a long random value, for example from `python -c "import secrets; print(secrets.token_hex(32))"`.
 
 `config.py` defaults `GCP_PROJECT` to `rakshith-0408` when it is not set. It always uses the secret name `GEMINI_API_KEY` and version `latest`. It attempts Secret Manager first, then `GEMINI_API_KEY`, then `st.secrets["GEMINI_API_KEY"]`.
 
-`auth.py` defaults `REDIRECT_URI` to `http://localhost:8501` when it is not set. Add the same URI to the Google OAuth client configuration. The OAuth request uses the `openid email profile` scopes.
+`redirect_uri` in `secrets.toml` must end in `/oauth2callback` and must exactly match an authorized redirect URI of the Google OAuth client. For local use that is `http://localhost:8501/oauth2callback`. Open the app at the same address (`localhost`, not `127.0.0.1`).
 
 `firestore_service.py` uses `FIREBASE_APPLICATION_CREDENTIALS` only when it points to an existing file. Otherwise, it calls Firebase Admin initialization without explicit credentials and relies on Application Default Credentials.
 
@@ -183,14 +185,17 @@ gcloud run deploy reflectpulse \
   --allow-unauthenticated
 ```
 
-For a deployed environment, provide Google Application Default Credentials or an attached runtime identity that can access Secret Manager and Firestore. Set `GCP_PROJECT` and `REDIRECT_URI` for that environment, and add the deployed HTTPS redirect URI to the Google OAuth client configuration.
+For a deployed environment, provide Google Application Default Credentials or an attached runtime identity that can access Secret Manager and Firestore. Set `GCP_PROJECT` for that environment, provide a `secrets.toml` whose `redirect_uri` is `https://YOUR-SERVICE-URL/oauth2callback`, and add that URI to the Google OAuth client configuration.
 
 ## Security notes
 
 - The Gemini key is not defined in the Python source. `config.py` first attempts Google Cloud Secret Manager and falls back to an environment variable or Streamlit secrets.
 - `verify_tenant_context()` in `firestore_service.py` rejects missing or empty user IDs before CRUD operations run.
 - Journal reads and writes use `users/{user_id}/journals/{entry_id}`. Specific reads, updates, and deletes also compare the stored document’s `user_id` with the requested user ID.
-- Google OAuth credentials are exchanged and ID tokens are verified in `auth.py`; the application does not implement its own password storage.
+- Entries are not end-to-end encrypted. Anyone with administrator access to the Google Cloud project can technically read them, and entry text and attachments are sent to the Gemini API for processing.
+- Streamlit's built-in login creates and checks the OAuth `state` and verifies Google's ID token. Sign-in is kept in a signed browser cookie for up to 30 days, so users on shared computers should sign out. The application does not store passwords.
+- User- and AI-written text is escaped before it is placed inside HTML.
+- Error details are written to the server log. Users see a short, friendly message.
 - The Gemini system instruction describes privacy boundaries, a reflective-companion boundary, gentle perspective shifts, crisis redirection, and concise responses. This is prompt guidance, not a replacement for application or human safety review.
 - ReflectPulse is not a substitute for professional mental health care or emergency support. The UI states that it is for personal insight, not medical or mental health advice.
 
@@ -201,6 +206,6 @@ For a deployed environment, provide Google Application Default Credentials or an
 - `requirements.txt` lists package names without version pins, so dependency resolution can change between environments.
 - The application uses Firebase Admin SDK server-side access. The browser OAuth flow verifies Google identity but does not create a Firebase Web SDK authentication session.
 - The configured fallback model list currently contains the same model as the primary model: `gemini-3.6-flash`.
-- If the Gemini client is unavailable, structured analysis returns a local fallback response, but live chat and digest generation cannot use Gemini.
+- If Gemini is unavailable, chat, synthesis, Perspective Shift and the digest show a message and ask the user to try again. A reflection is not saved until its analysis succeeds.
 - `update_journal_entry()` and `delete_journal_entry()` exist in `firestore_service.py`, but the current UI exposes loading and deletion from the history rail rather than an entry-edit workflow.
 - The uploaders restrict accepted extensions, but the application does not define an explicit byte-size quota for uploaded media.

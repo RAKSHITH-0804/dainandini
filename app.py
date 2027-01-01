@@ -1,3 +1,4 @@
+import logging
 import streamlit as st
 import re
 import pandas as pd
@@ -6,6 +7,10 @@ import firestore_service
 import gemini_service
 import auth
 import analytics
+from gemini_service import AIServiceError
+from ui_safety import safe_image_url, safe_multiline, safe_text
+
+logger = logging.getLogger(__name__)
 
 # --- Streamlit Page Configuration ---
 st.set_page_config(
@@ -1110,7 +1115,7 @@ def render_custom_css(current_theme: str):
     }}
 
     /* Weekly Digest Paper */
-    .digest-paper-container {{
+    .st-key-digest_paper {{
         background: var(--surface-main);
         border: 1px solid var(--border-color);
         border-radius: 22px;
@@ -1226,21 +1231,9 @@ if "authenticated" not in st.session_state:
     st.session_state.authenticated = False
     st.session_state.user = None
 
-# Process Google OAuth 2.0 callback if returning with ?code=...
-# Show a branded loading splash while the OAuth exchange is in-flight.
+# Google sign-in is handled by Streamlit's built-in login (see auth.py)
 if not st.session_state.authenticated:
-    # Detect if we're mid-callback (URL has ?code= query param)
-    query_params = st.query_params
-    if "code" in query_params:
-        # Show branded loading state while tokens are being exchanged
-        st.markdown("""
-            <div class='rp-splash'>
-                <div class='rp-splash-orb'>🔮</div>
-                <div class='rp-splash-title'>ReflectPulse</div>
-                <div class='rp-splash-sub'>Signing you in — just a moment…</div>
-            </div>
-        """, unsafe_allow_html=True)
-    auth.handle_oauth_callback()
+    auth.sync_google_user()
 
 if not st.session_state.authenticated:
     auth.show_auth_ui()
@@ -1266,6 +1259,13 @@ def extract_first_name(full_name: str, email: str = "") -> str:
 
 first_name = extract_first_name(user_name, user_email)
 
+def reset_conversation():
+    """Clear the current chat so the next one starts empty."""
+    st.session_state.chat_session = None
+    st.session_state.chat_history = []
+    st.session_state.active_entry_id = None
+    st.session_state.chat_error = None
+
 # Fetch strictly isolated tenant journal entries
 entries = firestore_service.get_journal_entries(user_id)
 total_entries = len(entries)
@@ -1278,9 +1278,7 @@ recent_mood = entries[0].get("mood_category", "Reflective") if entries else "Ref
 with st.sidebar:
     # Top: Large Pill Button "+ New reflection"
     if st.button("＋ New reflection", key="gemini_new_entry_btn", use_container_width=True):
-        st.session_state.chat_session = None
-        st.session_state.chat_history = []
-        st.session_state.active_entry_id = None
+        reset_conversation()
         st.session_state.uploader_key = st.session_state.get("uploader_key", 0) + 1
         st.rerun()
     
@@ -1334,14 +1332,13 @@ with st.sidebar:
                                 {"role": "model", "content": entry.get("summary", "Reflection entry loaded.")}
                             ]
                         st.session_state.active_entry_id = entry["id"]
+                        st.session_state.chat_error = None
                         st.rerun()
                 with col_h2:
                     if st.button("🗑️", key=f"sb_del_{entry['id']}", help="Delete reflection"):
                         if firestore_service.delete_journal_entry(user_id, entry["id"]):
                             if st.session_state.get("active_entry_id") == entry["id"]:
-                                st.session_state.chat_session = None
-                                st.session_state.chat_history = []
-                                st.session_state.active_entry_id = None
+                                reset_conversation()
                             st.rerun()
 
     st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
@@ -1363,10 +1360,13 @@ with st.sidebar:
                         st.markdown(f"""
                             <div class="reframe-card-box">
                                 <div class="reframe-title">💡 Alternative Perspective</div>
-                                {perspective_res}
+                                {safe_multiline(perspective_res)}
                             </div>
                         """, unsafe_allow_html=True)
-                    except Exception as e:
+                    except AIServiceError as e:
+                        st.warning(str(e))
+                    except Exception:
+                        logger.exception("Perspective Shift error")
                         st.warning("Couldn't generate a perspective right now — please try again in a moment.")
             else:
                 st.info("Write a thought above and then tap Explore to get a fresh angle.")
@@ -1374,10 +1374,11 @@ with st.sidebar:
     st.markdown("<div style='height: 14px;'></div>", unsafe_allow_html=True)
 
     # Bottom: User Profile Dock & Sign Out
+    picture_src = safe_image_url(user_picture)
     avatar_elem = (
-        f'<img src="{user_picture}" class="gemini-avatar-img" />'
-        if user_picture
-        else f'<div class="gemini-avatar-initials">{user_name[0].upper()}</div>'
+        f'<img src="{picture_src}" class="gemini-avatar-img" alt="" />'
+        if picture_src
+        else f'<div class="gemini-avatar-initials">{safe_text((user_name.strip() or "?")[0].upper())}</div>'
     )
 
     st.markdown(f"""
@@ -1385,8 +1386,8 @@ with st.sidebar:
             <div class="gemini-profile-row">
                 {avatar_elem}
                 <div style="overflow: hidden;">
-                    <div class="gemini-profile-name">{user_name}</div>
-                    <div class="gemini-profile-email">{user_email}</div>
+                    <div class="gemini-profile-name">{safe_text(user_name)}</div>
+                    <div class="gemini-profile-email">{safe_text(user_email)}</div>
                 </div>
             </div>
         </div>
@@ -1411,7 +1412,7 @@ if is_authenticated:
                 </div>
                 <div class="top-meta-chips">
                     <div class="state-pill">
-                        <span>✨ State:</span> {recent_mood}
+                        <span>✨ State:</span> {safe_text(recent_mood)}
                     </div>
                     <div class="streak-pill">
                         🔥 <b>{curr_streak}d</b> streak &nbsp;•&nbsp; 📝 <b>{total_entries}</b> reflections
@@ -1441,7 +1442,7 @@ else:
             </div>
             <div class="top-meta-chips">
                 <div class="state-pill">
-                    <span>✨ State:</span> {recent_mood}
+                    <span>✨ State:</span> {safe_text(recent_mood)}
                 </div>
                 <div class="streak-pill">
                     🔥 <b>{curr_streak}d</b> streak &nbsp;•&nbsp; 📝 <b>{total_entries}</b> reflections
@@ -1462,7 +1463,7 @@ with tab_journal:
     # Authentic Google Gemini Hero Greeting
     st.markdown(f"""
         <div class="gemini-hero-greeting-container">
-            <div class="gemini-greeting-gradient">Hi {first_name}, let's reflect today</div>
+            <div class="gemini-greeting-gradient">Hi {safe_text(first_name)}, let's reflect today</div>
             <div class="gemini-subgreeting">Capture a voice note, upload a photo moment, or converse with Gemini.</div>
         </div>
     """, unsafe_allow_html=True)
@@ -1512,37 +1513,46 @@ with tab_journal:
     with input_col2:
         user_prompt = st.chat_input("Write down your reflection, feelings, or questions...")
 
-    if user_prompt and user_prompt.strip():
-        with chat_container:
-            with st.chat_message("user"):
-                st.write(user_prompt)
-        st.session_state.chat_history.append({"role": "user", "content": user_prompt})
-        
+    # If the last reply failed, say so and offer a retry. The user's message is kept.
+    retry_clicked = False
+    if st.session_state.get("chat_error"):
+        st.warning(f"{st.session_state.chat_error} Your message is still here.")
+        retry_clicked = st.button("↻ Try again", key="chat_retry_btn")
+
+    new_prompt = user_prompt.strip() if user_prompt else ""
+    if new_prompt or retry_clicked:
+        if new_prompt:
+            with chat_container:
+                with st.chat_message("user"):
+                    st.write(new_prompt)
+            st.session_state.chat_history.append({"role": "user", "content": new_prompt})
+
+        # Send every message that has no reply yet, so nothing is lost after a failure
+        unanswered = []
+        for m in reversed(st.session_state.chat_history):
+            if m["role"] != "user":
+                break
+            unanswered.insert(0, m["content"])
+
         with chat_container:
             with st.chat_message("assistant"):
                 placeholder = st.empty()
                 placeholder.markdown("*Thinking…*")
-                if gemini_service.client and st.session_state.chat_session:
-                    try:
-                        reply = gemini_service.send_chat_message(
-                            st.session_state.chat_session,
-                            user_prompt,
-                            image_files=[(f.getvalue(), f.type) for f in photo_upload] if photo_upload else None,
-                            audio_files=[(f.getvalue(), f.type) for f in active_audio_capture] if active_audio_capture else None,
-                        )
-                    except Exception as e:
-                        import logging
-                        logging.getLogger(__name__).error(f"[Gemini chat error] {e}")
-                        reply = "I'm having a little trouble connecting right now — please try again in a moment."
-                elif not gemini_service.client:
-                    reply = "The AI companion isn't available yet — please refresh or check your connection."
-                elif not st.session_state.chat_session:
-                    reply = "The reflection session needs a moment to start — please refresh the page."
-                else:
-                    reply = "Something unexpected happened. Please refresh and try again."
-                placeholder.write(reply)
-        st.session_state.chat_history.append({"role": "model", "content": reply})
-        st.session_state.uploader_key = st.session_state.get("uploader_key", 0) + 1
+                try:
+                    reply = gemini_service.send_chat_message(
+                        st.session_state.chat_session,
+                        "\n\n".join(unanswered),
+                        image_files=[(f.getvalue(), f.type) for f in photo_upload] if photo_upload else None,
+                        audio_files=[(f.getvalue(), f.type) for f in active_audio_capture] if active_audio_capture else None,
+                    )
+                    st.session_state.chat_history.append({"role": "model", "content": reply})
+                    st.session_state.chat_error = None
+                    st.session_state.uploader_key += 1  # clears the sent attachments
+                except AIServiceError as e:
+                    st.session_state.chat_error = str(e)
+                except Exception:
+                    logger.exception("Unexpected chat error")
+                    st.session_state.chat_error = gemini_service.USER_FACING_ERROR_MESSAGE
         st.rerun()
 
     # Show visual badge if attachment is active
@@ -1634,14 +1644,13 @@ with tab_journal:
                         firestore_service.create_journal_entry(user_id, doc)
                         
                         st.session_state.uploader_key = st.session_state.get("uploader_key", 0) + 1
-                        st.session_state.chat_session = None
-                        st.session_state.chat_history = []
-                        st.session_state.active_entry_id = None
+                        reset_conversation()
                         st.toast("Reflection stored securely.", icon="🔮")
                         st.rerun()
-                    except Exception as e:
-                        import logging
-                        logging.getLogger(__name__).error(f"[Save reflection error] {e}")
+                    except AIServiceError as e:
+                        st.warning(f"{e} Your reflection isn't saved yet, but your conversation is still here.")
+                    except Exception:
+                        logger.exception("Save reflection error")
                         st.warning("We couldn't save your reflection right now — your conversation is still here. Please try again in a moment.")
 
 # --- TAB 2: ANALYTICS & SYNTHESIS ---
@@ -1696,14 +1705,13 @@ with tab_analytics:
             with st.spinner("Synthesising your reflective trends — this may take a moment…"):
                 try:
                     digest_content = gemini_service.generate_weekly_digest(entries[:10])
-                    st.markdown(f"""
-                        <div class="digest-paper-container">
-                            {digest_content}
-                        </div>
-                    """, unsafe_allow_html=True)
-                except Exception as e:
-                    import logging
-                    logging.getLogger(__name__).error(f"[Weekly digest error] {e}")
+                    # Plain Markdown: Streamlit escapes any HTML in the AI text
+                    with st.container(key="digest_paper"):
+                        st.markdown(digest_content)
+                except AIServiceError as e:
+                    st.warning(str(e))
+                except Exception:
+                    logger.exception("Weekly digest error")
                     st.warning("Couldn't generate the weekly digest right now — please try again in a moment.")
 
         # Subtle Safety & Medical Disclaimer Footer

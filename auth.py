@@ -1,98 +1,56 @@
 import os
-import re
-import urllib.parse
 import logging
-from dotenv import load_dotenv
 import streamlit as st
-import requests
-from google.oauth2 import id_token
-from google.auth.transport import requests as google_requests
 
-# Ensure environment variables from .env are fresh
-load_dotenv(override=True)
+from config import IS_PRODUCTION  # importing config also loads .env
 
 logger = logging.getLogger(__name__)
 
 THEME_OPTIONS = ["🍂 Warm Charcoal & Amber", "🔥 Obsidian Flame"]
 
-def get_client_id() -> str:
-    val = os.environ.get("GOOGLE_CLIENT_ID", "").strip('\'" \t\n')
-    return val
+SIGN_IN_ERROR_MESSAGE = "Sign-in isn't available right now. Please try again in a moment."
 
-def get_client_secret() -> str:
-    val = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip('\'" \t\n')
-    return val
+# Google sign-in uses Streamlit's built-in OpenID Connect login (st.login).
+# It creates and checks the OAuth `state` and `nonce`, keeps them in a signed
+# browser cookie so they survive the redirect, and verifies Google's ID token.
+# Its settings live in the [auth] section of .streamlit/secrets.toml.
 
-def get_redirect_uri() -> str:
-    val = os.environ.get("REDIRECT_URI", "").strip('\'" \t\n')
-    return val or "http://localhost:8501"
+def is_dev_login_enabled() -> bool:
+    """The sandbox login is for local development only, never on Cloud Run."""
+    return os.environ.get("APP_ENV", "").strip().lower() == "development" and not IS_PRODUCTION
 
-def get_google_auth_url(redirect_uri: str = None) -> str:
-    client_id = get_client_id()
-    r_uri = redirect_uri or get_redirect_uri()
-    params = {
-        "client_id": client_id,
-        "redirect_uri": r_uri,
-        "response_type": "code",
-        "scope": "openid email profile",
-        "access_type": "offline",
-        "prompt": "consent"
-    }
-    return f"https://accounts.google.com/o/oauth2/v2/auth?{urllib.parse.urlencode(params)}"
-
-def exchange_code_for_user(code: str, redirect_uri: str = None) -> dict:
-    client_id = get_client_id()
-    client_secret = get_client_secret()
-    r_uri = redirect_uri or get_redirect_uri()
-    token_endpoint = "https://oauth2.googleapis.com/token"
-    data = {
-        "code": code,
-        "client_id": client_id,
-        "client_secret": client_secret,
-        "redirect_uri": r_uri,
-        "grant_type": "authorization_code"
-    }
-    
-    response = requests.post(token_endpoint, data=data, timeout=10)
-    if response.status_code != 200:
-        logger.error(f"Google OAuth token exchange failed: {response.text}")
-        raise ValueError(f"Authentication exchange failed: {response.text}")
-        
-    tokens = response.json()
-    id_token_str = tokens.get("id_token")
-    if not id_token_str:
-        raise ValueError("No identity token returned from Google.")
-        
-    # Verify and decode the id_token
-    id_info = None
+def start_google_login():
+    """Send the browser to Google. Setup problems are logged, not shown."""
     try:
-        request_adapter = google_requests.Request()
-        id_info = id_token.verify_oauth2_token(id_token_str, request_adapter, client_id, clock_skew_in_seconds=10)
-    except Exception as e:
-        logger.warning(f"id_token.verify_oauth2_token: {e}. Trying Google tokeninfo endpoint.")
-        tokeninfo_resp = requests.get(
-            f"https://oauth2.googleapis.com/tokeninfo?id_token={id_token_str}",
-            timeout=10
-        )
-        if tokeninfo_resp.status_code == 200:
-            id_info = tokeninfo_resp.json()
-        else:
-            raise ValueError(f"Could not verify id_token: {e}")
-    
-    email = id_info.get("email", "")
-    name = id_info.get("name") or (email.split("@")[0].capitalize() if email else "Google User")
-    picture = id_info.get("picture", "")
-    sub = id_info.get("sub", "")
-    
-    return {
-        "id": sub or f"goog_{email.replace('@', '_').replace('.', '_')}",
+        st.login()
+    except Exception:
+        logger.exception("Could not start Google sign-in. Check [auth] in .streamlit/secrets.toml.")
+        st.error(SIGN_IN_ERROR_MESSAGE)
+
+def sync_google_user() -> bool:
+    """Copy the verified Google identity into session state. True if signed in."""
+    if not st.user.get("is_logged_in", False):
+        return False
+
+    # `sub` is Google's permanent user ID and the key of the user's Firestore path.
+    sub = str(st.user.get("sub") or "").strip()
+    if not sub:
+        logger.error("Google sign-in returned no 'sub' claim; refusing the session.")
+        st.error(SIGN_IN_ERROR_MESSAGE)
+        return False
+
+    email = str(st.user.get("email") or "").strip().lower()
+    st.session_state.user = {
+        "id": sub,
         "email": email,
-        "name": name,
-        "picture": picture,
-        "sub": sub
+        "name": st.user.get("name") or email.split("@")[0].capitalize() or "Google User",
+        "picture": st.user.get("picture") or "",
     }
+    st.session_state.authenticated = True
+    return True
 
 def set_authenticated_user(email: str, name: str = None, picture: str = None, user_id: str = None):
+    """Create a local session without Google. Used only by the dev sandbox login."""
     clean_email = email.lower().strip()
     clean_name = name or clean_email.split("@")[0].capitalize()
     clean_id = user_id or f"goog_{clean_email.replace('@', '_').replace('.', '_')}"
@@ -106,29 +64,12 @@ def set_authenticated_user(email: str, name: str = None, picture: str = None, us
     }
 
 def logout_user():
-    st.session_state.authenticated = False
-    st.session_state.user = None
-    st.session_state.chat_session = None
-    st.session_state.chat_history = []
-    st.query_params.clear()
+    """Clear everything held for this user, including the sign-in cookie."""
+    st.session_state.clear()
+    if st.user.get("is_logged_in", False):
+        st.logout()  # deletes the cookie and reloads the page
+        st.stop()
     st.rerun()
-
-def handle_oauth_callback() -> bool:
-    if "code" in st.query_params and not st.session_state.get("authenticated"):
-        code = st.query_params.get("code")
-        try:
-            with st.spinner("Authenticating with Google..."):
-                user_info = exchange_code_for_user(code)
-                st.session_state.user = user_info
-                st.session_state.authenticated = True
-                st.query_params.clear()
-                st.rerun()
-                return True
-        except Exception as e:
-            logger.error(f"Callback verification error: {e}")
-            st.error(f"Google authentication failed: {e}")
-            st.query_params.clear()
-    return False
 
 def get_auth_theme_css(theme: str) -> str:
     """
@@ -178,9 +119,6 @@ def show_auth_ui():
     Renders the authentication screen styled for ReflectPulse dark themes,
     scaled to fit inside a 1080p display at 100% zoom without scrolling.
     """
-    if handle_oauth_callback():
-        return
-
     if "theme" not in st.session_state or st.session_state.theme not in THEME_OPTIONS:
         st.session_state.theme = "🍂 Warm Charcoal & Amber"
 
@@ -240,7 +178,7 @@ def show_auth_ui():
             -webkit-background-clip: text !important;
             -webkit-text-fill-color: transparent !important;
         }
-        div[data-testid="stLinkButton"] a {
+        .st-key-google_signin_btn button {
             background: linear-gradient(135deg, #FF4C00 0%, #FF7A33 100%) !important;
             color: #FFFFFF !important;
             font-weight: 600 !important;
@@ -303,7 +241,7 @@ def show_auth_ui():
             -webkit-background-clip: text !important;
             -webkit-text-fill-color: transparent !important;
         }
-        div[data-testid="stLinkButton"] a {
+        .st-key-google_signin_btn button {
             background: linear-gradient(135deg, #C9852F 0%, #E8B25C 100%) !important;
             color: #1C1917 !important;
             font-weight: 600 !important;
@@ -463,11 +401,11 @@ def show_auth_ui():
         }}
 
         /* Compact Google Sign-In Button */
-        div[data-testid="stLinkButton"] {{
+        .st-key-google_signin_btn {{
             max-width: 360px !important;
             margin: 0 auto !important;
         }}
-        div[data-testid="stLinkButton"] a {{
+        .st-key-google_signin_btn button {{
             padding: 8px 16px !important;
             font-size: 0.88rem !important;
             border-radius: 9999px !important;
@@ -479,25 +417,9 @@ def show_auth_ui():
             box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2) !important;
             transition: opacity 0.2s ease, transform 0.2s ease !important;
         }}
-        div[data-testid="stLinkButton"] a:hover {{
+        .st-key-google_signin_btn button:hover {{
             opacity: 0.92 !important;
             transform: translateY(-1px) !important;
-        }}
-
-        /* Clickable Google 'G' Icon Badge */
-        .google-badge-link {{
-            text-decoration: none !important;
-            border: none !important;
-            outline: none !important;
-            cursor: pointer !important;
-            display: inline-block !important;
-        }}
-        .google-badge-circle {{
-            transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
-        }}
-        .google-badge-link:hover .google-badge-circle {{
-            transform: scale(1.12) !important;
-            box-shadow: 0 0 14px var(--accent-blue) !important;
         }}
 
         /* Compact Divider */
@@ -622,7 +544,7 @@ def show_auth_ui():
     st.markdown("""
         <div class="auth-hero-shell">
             <div class="auth-status-pill">
-                <span>🔒</span> PRIVATE, VERIFIED & SECURE LOG-IN
+                <span>🔒</span> VERIFIED GOOGLE SIGN-IN
             </div>
             <div class="auth-hero-title">
                 Turn scattered thoughts into clarity with <span class="auth-hero-accent">Gemini</span>.
@@ -637,11 +559,10 @@ def show_auth_ui():
     _, col_center, _ = st.columns([0.15, 0.7, 0.15], vertical_alignment="center")
 
     with col_center:
-        auth_url = get_google_auth_url()
-        st.markdown(f"""
+        st.markdown("""
             <div class="auth-card-wrapper" style="background: var(--surface-main); border: 1px solid var(--border-color); border-radius: 14px; padding: 14px 20px; max-width: 360px; margin: 0 auto 12px auto; text-align: center; box-shadow: 0 4px 16px rgba(0,0,0,0.2);">
                 <div style="display: flex; justify-content: center; margin-bottom: 6px;">
-                    <a href="{auth_url}" class="google-badge-link" title="Sign In with Google Account" style="text-decoration: none; border: none; outline: none; cursor: pointer; display: inline-block;">
+                    <span class="google-badge">
                         <div class="google-badge-circle" style="width: 32px; height: 32px; border-radius: 9999px; background: rgba(232, 178, 92, 0.12); display: flex; align-items: center; justify-content: center;">
                             <svg style="width:18px;height:18px;" viewBox="0 0 24 24">
                                 <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
@@ -650,7 +571,7 @@ def show_auth_ui():
                                 <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
                             </svg>
                         </div>
-                    </a>
+                    </span>
                 </div>
                 <div style="font-size: 1rem; font-weight: 600; color: var(--text-primary); margin-bottom: 4px;">
                     Continue with Your Google Account
@@ -661,11 +582,11 @@ def show_auth_ui():
             </div>
         """, unsafe_allow_html=True)
 
-        st.link_button("Sign In with Google Account", url=auth_url, use_container_width=True, type="primary")
+        if st.button("Sign In with Google Account", key="google_signin_btn", use_container_width=True, type="primary"):
+            start_google_login()
 
         # Local development mock authentication isolated strictly behind APP_ENV check
-        is_dev = os.environ.get("APP_ENV", "").lower() == "development"
-        if is_dev:
+        if is_dev_login_enabled():
             st.markdown('<div class="auth-divider-line">LOCAL DEV TESTING ONLY</div>', unsafe_allow_html=True)
             if st.button("🧪 Local Dev Sandbox Login", use_container_width=True):
                 set_authenticated_user(
@@ -680,8 +601,8 @@ def show_auth_ui():
         <div class="auth-feature-grid">
             <div class="auth-feature-card">
                 <div class="auth-feature-icon">🛡️</div>
-                <div class="auth-feature-title">Your Data, Your Vault</div>
-                <div class="auth-feature-desc">Every entry lives in its own owner-locked path in Firestore — enforced by security rules, not just app logic. No one else can ever read it.</div>
+                <div class="auth-feature-title">Your Own Journal Space</div>
+                <div class="auth-feature-desc">Entries are saved under your own Google account ID, and the app only loads them after you sign in. They are sent to Gemini to write replies and insights.</div>
             </div>
             <div class="auth-feature-card">
                 <div class="auth-feature-icon">💬</div>
