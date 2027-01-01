@@ -41,7 +41,9 @@ def text(at):
 
 def check_read_only(at):
     assert not at.exception
-    assert demo.BANNER in text(at)
+    in_conversation = at.session_state["page"] == "journal" and at.session_state["chat_history"]
+    assert (demo.NOTE if in_conversation else demo.BANNER) in text(at)
+    assert not (in_conversation and at.chat_input)
     keys = {b.key for b in at.button}
     assert not keys & {"save_btn", "delete_btn", "delete_all_btn", "sign_out_btn", "cal_new", "shift_add_btn", "google_signin_btn"}
     assert all(w.disabled for w in [*at.chat_input, *at.text_area, *at.text_input])

@@ -66,7 +66,7 @@ except Exception:
 
 shell.sidebar(entries, today, tz)
 shell.top_bar()
-if config.DEMO_MODE:
+if config.DEMO_MODE and not (state.page == "journal" and state.chat_history):
     demo.banner()
 
 if state.page == "insights":

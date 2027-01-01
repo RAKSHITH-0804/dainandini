@@ -19,10 +19,13 @@ SUGGESTIONS = [
 LIMITS = f"Up to 20MB per file and {MAX_TOTAL_MB}MB per message"
 
 
-def _composer(placeholder: str):
-    """The message box. Returns when nothing was sent."""
+def _composer(placeholder: str, large: bool = False):
+    """The message box: large on the empty page, one growing line in a conversation."""
     if config.DEMO_MODE:
-        st.chat_input("Writing is off in this demo", key="demo_message", height=90, disabled=True)
+        if large:
+            st.chat_input("Writing is off in this demo", key="demo_message", height=90, disabled=True)
+        else:
+            demo.note()
         return
     state = st.session_state
     if state.get("attachment_error"):
@@ -30,7 +33,7 @@ def _composer(placeholder: str):
     if "draft" in state:
         state.message = state.pop("draft")
     sent = st.chat_input(
-        placeholder, key="message", height=90, accept_file="multiple", accept_audio=True,
+        placeholder, key="message", height=90 if large else "content", accept_file="multiple", accept_audio=True,
         file_type=PHOTO_TYPES + AUDIO_TYPES,
     )
     if sent:
@@ -50,7 +53,7 @@ def _welcome(first_name: str, today: date):
                 <h1>What’s on your mind, <em>{safe_text(first_name)}?</em></h1>
             </div>
         """, unsafe_allow_html=True)
-        _composer("Tell me about your day…")
+        _composer("Tell me about your day…", large=True)
         with st.container(key="chips", horizontal=True, horizontal_alignment="center"):
             for i, (label, icon, text) in enumerate(SUGGESTIONS):
                 if not config.DEMO_MODE:
@@ -106,7 +109,7 @@ def _thread():
                 state.awaiting_reply = True
                 state.chat_error = None
                 st.rerun()
-    _composer("Continue the conversation…")  # outside any container, so Streamlit keeps it at the bottom
+    _composer("Write a reply…")  # outside any container, so Streamlit keeps it at the bottom
 
 
 def render(first_name: str, today: date):
