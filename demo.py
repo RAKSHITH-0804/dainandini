@@ -10,7 +10,7 @@ import streamlit as st
 
 USER = {"id": "demo", "name": "Asha", "email": "Made-up person for the demo"}
 BANNER = "Demo: made-up entries and sample replies. You can look around, but not write or save."
-NOTE = "Demo: sample replies, writing is off. Not medical advice."
+NOTE = "Read-only demo. Not medical advice."
 SAMPLE = '<span class="dn-sample">Sample</span>'
 
 ABOUT = """
