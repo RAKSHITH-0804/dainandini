@@ -1,33 +1,46 @@
 # Dainandini
 
-A journaling app where you write, speak or share a photo, talk it through with Gemini, and see your moods and themes over time. Built with Streamlit, Gemini, Firestore and Google sign-in.
+**[Try the live demo](https://dainandini.streamlit.app)**. It's read-only, with made-up entries and no sign-in.
 
-Dainandini is for personal insight. It is not medical or mental health advice, and it is not an emergency service.
+Dainandini is an AI journal. Write, speak or share a photo, talk your day through with Gemini, and save the conversation as a reflection. Over time it shows your moods, themes and streaks.
 
-## Features
+It is for reflection only. It is not medical advice and not an emergency service.
 
-- Sign in with Google and stay signed in for up to 30 days.
-- Chat with Gemini using text, photos, audio files and recorded voice notes.
-- Save a conversation with a title, and optionally a place, a date and a mood. Reopen it later to continue.
-- Search your reflections, or browse them in a calendar with mood faces.
-- See streaks, moods and themes, and get a digest of the past 7 days, in your own time zone.
-- Use Perspective Shift to get a calmer view of a difficult thought.
-- Delete one reflection or all of your data.
-- Choose one of six themes, on a computer or a phone.
+## What it does
 
-## Run it locally
+- **Journal:** chat with Gemini using text, photos, audio files or recorded voice notes.
+- **Save:** keep a conversation with a title and date, and optionally a place and mood. Reopen it later to continue.
+- **Look back:** search your reflections, or browse a calendar with mood faces.
+- **Insights:** see streaks, a 7-day mood chart and recurring themes, and generate a weekly digest.
+- **Perspective Shift:** get a calmer view of a difficult thought.
+- **Your data:** delete one reflection, or everything.
+- **Design:** six themes, for computers and phones.
 
-You need Python 3.14, a Firebase project with Firestore and a service account key, a Gemini API key, and a Google OAuth client (type: web application).
+Built with Python, Streamlit, Gemini, Firestore and Google sign-in.
 
-1. Install the packages:
+## Run the demo locally
 
-   ```powershell
-   python -m venv venv
-   .\venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-   ```
+You only need Python 3.14. These are PowerShell commands:
 
+```powershell
+git clone https://github.com/RAKSHITH-0804/reflectpulse.git dainandini
+cd dainandini
+python -m venv venv
+.\venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+$env:DEMO_MODE = "true"
+.\venv\Scripts\python.exe -m streamlit run main.py
+```
+
+The demo ignores all keys and never contacts Google, Gemini or Firestore. Visitors can't write, upload, save or delete. Replies are written by hand and labelled "Sample"; they are in `demo.py`.
+
+To leave demo mode, run `Remove-Item Env:DEMO_MODE`.
+
+## Run the full app locally
+
+You also need a Firebase project with Firestore and a service account key, a Gemini API key, and a Google OAuth client (type: web application).
+
+1. Install the app as above, without setting `DEMO_MODE`.
 2. Copy `.env.example` to `.env` and fill it in.
-
 3. Copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` and fill it in. For `cookie_secret`, use a long random value:
 
    ```powershell
@@ -35,38 +48,13 @@ You need Python 3.14, a Firebase project with Firestore and a service account ke
    ```
 
 4. In the Google Cloud Console, add `http://localhost:8501/oauth2callback` to the OAuth client's authorized redirect URIs.
-
-5. Start the app and open `http://localhost:8501` (not `127.0.0.1`):
+5. Start the app, then open `http://localhost:8501` (not `127.0.0.1`):
 
    ```powershell
    .\venv\Scripts\python.exe -m streamlit run main.py
    ```
 
 Git ignores `.env`, `secrets.toml` and the service account key. Never commit them.
-
-Run the tests with `.\venv\Scripts\python.exe -m pytest tests`. They use fakes, so they never contact Gemini or Firestore.
-
-## Public demo
-
-Set `DEMO_MODE` to `true` to run a read-only demo with made-up entries:
-
-```powershell
-$env:DEMO_MODE = "true"; .\venv\Scripts\python.exe -m streamlit run main.py
-```
-
-It needs no login, Firestore, Gemini or other setting, and ignores them if they exist. Visitors can look at entries, insights, the calendar and sample searches, and change the theme. They can't write, upload, save or delete. Replies are written by hand and labelled "Sample". The content is in `demo.py`.
-
-To turn it off again in the same window, run `Remove-Item Env:DEMO_MODE`.
-
-### Streamlit Community Cloud
-
-Deploy branch `launch-prep` with main file `main.py` and Python 3.14. In **Advanced settings → Secrets**, enter only:
-
-```toml
-DEMO_MODE = true
-```
-
-Never put real keys there for the demo. For the full app, use Cloud Run as described in [DEPLOY.md](DEPLOY.md).
 
 ## Settings
 
@@ -75,10 +63,23 @@ Never put real keys there for the demo. For the full app, use Cloud Run as descr
 | `.env` or environment | `GEMINI_API_KEY` | Gemini key. Secret Manager is tried first if `GCP_PROJECT_ID` is set. |
 | `.env` or environment | `GCP_PROJECT_ID` | Project that holds the `GEMINI_API_KEY` secret. |
 | `.env` | `FIREBASE_APPLICATION_CREDENTIALS` | Path to the service account key, for local use only. |
-| `.env` | `APP_ENV=development` | Optional. Shows a sandbox login without Google. Ignored on Cloud Run. |
-| `.env`, environment or `secrets.toml` | `DEMO_MODE` | `true` runs the public read-only demo. Off by default. |
+| `.env` | `APP_ENV=development` | Optional. Adds a local login without Google. Ignored on Cloud Run. |
+| `.env`, environment or `secrets.toml` | `DEMO_MODE` | `true` runs the read-only demo. Off by default. |
 | `secrets.toml` | `[auth]` | Google sign-in settings. |
 | `.streamlit/config.toml` | `maxUploadSize` | Upload limit per file, in MB. |
+
+## Tests
+
+```powershell
+.\venv\Scripts\python.exe -m pytest tests
+```
+
+The tests use fakes, so they never contact Gemini or Firestore.
+
+## Deploy
+
+- **Demo, on Streamlit Community Cloud:** the live demo runs from branch `launch-prep` with main file `main.py` and Python 3.14. Its only secret is `DEMO_MODE = true`. Never put real keys there.
+- **Full app, on Google Cloud Run:** follow [DEPLOY.md](DEPLOY.md).
 
 ## Code
 
@@ -91,28 +92,27 @@ Never put real keys there for the demo. For the full app, use Cloud Run as descr
 | `conversation.py` | The open conversation: messages, attachments, replies and saving. |
 | `entries.py`, `entry_list.py`, `analytics.py` | Reading, searching, listing and counting saved entries. |
 | `auth.py` | Login page, sign-in and sign-out. |
-| `gemini_service.py` | Prompts, crisis instructions, Gemini calls, retries and the fallback model. |
-| `demo.py` | Made-up entries and sample replies for the public demo. |
+| `gemini_service.py` | Prompts, crisis instructions, Gemini calls, time limits and the fallback model. |
 | `firestore_service.py` | Saves, loads, updates and deletes reflections. |
+| `demo.py` | Made-up entries and sample replies for the demo. |
 | `theme.py`, `brand.py` | Theme colours, all CSS, logo and mood faces. Images are in `assets/`. |
 | `time_utils.py`, `ui_safety.py` | Time zones and HTML escaping. |
 | `config.py` | Reads settings and the Gemini key. |
 
-## Privacy and security
+### Saved fields
 
-- Text, photos and voice notes are sent to the Gemini API. Conversation text, moods, places and insights are saved in Firestore; photos and voice notes are not.
-- Each reflection is stored at `users/{Google user ID}/journals/{entry ID}`. The server code in `firestore_service.py` keeps users apart. It uses the Firebase Admin SDK, which **bypasses** Firestore security rules.
-- `firestore.rules` only restricts direct access from Firebase web and mobile clients. Deploy it anyway.
-- Entries are not end-to-end encrypted. Administrators of the Google Cloud project can read them.
-- Error details go to the server log. Users see a short message.
-
-## Saved fields
-
-Older entries may lack the newer fields, and the app handles that.
+Each reflection is stored at `users/{Google user ID}/journals/{entry ID}`. Older ones may lack the newer fields, and the app handles that.
 
 - `mood` (1 to 5) is the user's own choice. Without it, `mood_score` from Gemini (1 to 10) is halved and rounded up.
-- `entry_date` (`YYYY-MM-DD`) is the day the entry is about. Without it, the day it was saved is used.
+- `entry_date` (`YYYY-MM-DD`) is the day the reflection is about. Without it, the day it was saved is used.
 - `place` is what the user typed. `location_tag` is Gemini's guess.
+
+## Privacy and security
+
+- Text, photos and voice notes are sent to the Gemini API. Conversations, moods, places and insights are saved in Firestore; photos and voice notes are not.
+- The server code in `firestore_service.py` keeps users apart. It uses the Firebase Admin SDK, which **bypasses** Firestore security rules. `firestore.rules` only restricts direct access from Firebase web and mobile clients; deploy it anyway.
+- Reflections are not end-to-end encrypted. Administrators of the Google Cloud project can read them.
+- Error details go to the server log. Users see a short message.
 
 ## Known limits
 
@@ -124,6 +124,6 @@ Older entries may lack the newer fields, and the app handles that.
 - Crisis guidance depends on Gemini following its instructions. It is not a guaranteed safety check.
 - If the browser doesn't report a time zone, `Asia/Kolkata` is used.
 
-## Deploy
+## Earlier name
 
-See [DEPLOY.md](DEPLOY.md) for the Cloud Run steps.
+The app used to be called ReflectPulse. The GitHub repository and some Google Cloud names still use `reflectpulse`, because renaming them would break links or running services.
