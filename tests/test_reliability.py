@@ -136,3 +136,9 @@ def test_delete_all_removes_only_this_users_entries():
             firestore_service.delete_all_entries(" ")
     assert [c.args[0] for c in db.batch.return_value.delete.call_args_list] == [0, 1, 2, 3, 4]
     assert db.batch.return_value.commit.call_count == 2
+
+
+@pytest.mark.parametrize("name", [".dockerignore", ".gcloudignore"])
+def test_secrets_stay_out_of_builds(name):
+    ignored = (ROOT / name).read_text(encoding="utf-8").split()
+    assert {".env", ".env.*", "*.json", ".streamlit/secrets.toml", "venv", "Testing"} <= set(ignored)
