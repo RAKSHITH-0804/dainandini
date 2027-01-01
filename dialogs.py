@@ -204,5 +204,7 @@ def delete_all_dialog():
             st.warning("We couldn't delete everything. Please try again in a moment.")
             return
         conversation.start()
+        for leftover in ("digest", "shift"):
+            st.session_state.pop(leftover, None)
         st.session_state.toast = "All your reflections were deleted"
         st.rerun()

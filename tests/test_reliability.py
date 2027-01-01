@@ -173,3 +173,14 @@ def test_delete_all_removes_only_this_users_entries():
 def test_secrets_stay_out_of_builds(name):
     ignored = (ROOT / name).read_text(encoding="utf-8").split()
     assert {".env", ".env.*", "*.json", ".streamlit/secrets.toml", "venv", "Testing"} <= set(ignored)
+
+
+def test_digest_tells_gemini_whose_mood_it_is():
+    client = MagicMock()
+    client.models.generate_content.return_value = SimpleNamespace(text="ok")
+    week = [{"mood": 2, "mood_score": 9}, {"mood_score": 9}, {"theme_tags": None}]
+    with patch.object(gs, "client", client):
+        gs.generate_weekly_digest(week)
+    prompt = client.models.generate_content.call_args.kwargs["contents"]
+    assert "Low, 2 of 5 (chosen by the user)" in prompt
+    assert "Great, 5 of 5 (estimated by AI)" in prompt and "Mood: not known" in prompt

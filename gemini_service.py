@@ -10,7 +10,9 @@ from google.genai import errors, types
 from PIL import Image
 from pydantic import BaseModel, Field, ValidationError
 
+from brand import MOODS
 from config import GEMINI_API_KEY
+from entries import entry_mood
 
 logger = logging.getLogger(__name__)
 pillow_heif.register_heif_opener()
@@ -387,6 +389,14 @@ def suggest_perspective(thought_text: str) -> str:
 
 # --- Weekly Digest ---
 
+def _describe_mood(entry: Dict[str, Any]) -> str:
+    """The mood for the digest. The user's own choice counts more than the AI's estimate."""
+    mood = entry_mood(entry)
+    if not mood:
+        return "not known"
+    source = "chosen by the user" if entry.get("mood") else "estimated by AI"
+    return f"{MOODS[mood]}, {mood} of 5 ({source})"
+
 def generate_weekly_digest(entries: List[Dict[str, Any]]) -> str:
     """Write a Markdown summary of the given entries' moods, themes and progress."""
     if not client:
@@ -400,8 +410,8 @@ def generate_weekly_digest(entries: List[Dict[str, Any]]) -> str:
             entries_summary.append(
                 f"Entry #{i+1} ({date_str}):\n"
                 f"- Summary: {entry.get('summary', 'N/A')}\n"
-                f"- Mood Category: {entry.get('mood_category', 'N/A')} (Score: {entry.get('mood_score', 'N/A')}/10)\n"
-                f"- Theme Tags: {', '.join(entry.get('theme_tags', []))}\n"
+                f"- Mood: {_describe_mood(entry)}\n"
+                f"- Theme Tags: {', '.join(entry.get('theme_tags') or []) or 'N/A'}\n"
                 f"- Content excerpt: {str(entry.get('content', ''))[:300]}..."
             )
 
@@ -415,7 +425,7 @@ def generate_weekly_digest(entries: List[Dict[str, Any]]) -> str:
         # Weekly Reflective Digest 🌌
 
         ### 📈 Mood Trajectory & Synthesis
-        (Summarize the emotional flow of the week, analyzing mood score changes and emotional progression. Be encouraging.)
+        (Summarize the emotional flow of the week, using the moods given below. Do not guess moods that are not known. Be encouraging.)
 
         ### 🔍 Recurring Themes & Core Topics
         (Discuss the major themes and areas of life that occupied the user's mind, such as work, health, relationships, or personal growth.)
