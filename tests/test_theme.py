@@ -83,3 +83,16 @@ def test_mood_faces():
     assert list(brand.MOODS) == [1, 2, 3, 4, 5]
     for mood, name in brand.MOODS.items():
         assert f'aria-label="{name}"' in brand.face_svg(mood)
+
+
+def test_top_bar_stays_clear_of_the_hosts_toolbar():
+    """Streamlit Community Cloud adds buttons to the header, which lies over the app's top bar."""
+    css = theme.BASE_CSS + theme.LOGIN_CSS
+    hosted = '.stApp:has([data-testid="stToolbarActionButton"], [data-testid="stMainMenu"])'
+    for moved in ('[data-testid="stLayoutWrapper"]:has(> .st-key-topbar)', '[data-testid="stMainBlockContainer"]'):
+        assert re.search(re.escape(f"{hosted} {moved}") + r" \{ padding-top: \d+px; \}", css)
+    assert re.search(r'stHeader"\], body \[data-testid="stToolbar"\] \{ pointer-events: none; \}', css)
+    # The toolbar itself must never be hidden
+    for rule in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+        if re.search(r"display: none|visibility: hidden", rule[1]):
+            assert not re.search(r'"(stHeader|stToolbar|stToolbarActions|stToolbarActionButton|stMainMenu)"', rule[0])

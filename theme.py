@@ -155,6 +155,9 @@ BASE_CSS = """
 .stApp { background: var(--dn-page); color: var(--dn-text); font-family: 'Segoe UI', system-ui, Roboto, Arial, sans-serif; }
 body :is(p, li, label, input, textarea, button, h4, h5) { font-family: 'Segoe UI', system-ui, Roboto, Arial, sans-serif; }
 body [data-testid="stHeader"] { background: transparent; }
+/* The header lies over the top bar: let clicks through, except on the header's own buttons */
+body [data-testid="stHeader"], body [data-testid="stToolbar"] { pointer-events: none; }
+body [data-testid="stHeader"] :is(button, a), body [data-testid="stToolbarActions"], body [data-testid="stMainMenu"] { pointer-events: auto; }
 body [data-testid="stHeader"] button, body [data-testid="stHeader"] button * { color: var(--dn-text); }
 body [data-testid="stMainBlockContainer"] { display: flex; flex-direction: column; min-height: 100%; padding: 0 28px 18px; max-width: none; }
 body .stMain:has([data-testid="stBottom"]) [data-testid="stMainBlockContainer"] { min-height: 0; flex: none; }
@@ -271,6 +274,10 @@ body [data-testid="stSidebar"] .st-key-account button::before {
 [data-testid="stLayoutWrapper"]:has(> .st-key-topbar) { position: sticky; top: 0; z-index: 5; background: var(--dn-page); }
 body .st-key-topbar { flex-wrap: nowrap; gap: 6px; padding: 16px 0 14px; border-bottom: 1px solid var(--dn-border); box-shadow: 0 3px 0 -1px var(--dn-page), 0 3px 0 0 var(--dn-border); }
 body .stApp:has([data-testid="stExpandSidebarButton"]) .st-key-topbar { padding-left: 36px; }
+/* Hosts such as Streamlit Community Cloud put their own buttons (Share, Fork, GitHub) in
+   Streamlit's 60px header. Their number varies, so the top bar moves below them. */
+body .stApp:has([data-testid="stToolbarActionButton"], [data-testid="stMainMenu"]) [data-testid="stLayoutWrapper"]:has(> .st-key-topbar) { padding-top: 54px; }
+body .stApp:has([data-testid="stToolbarActionButton"], [data-testid="stMainMenu"]) .st-key-topbar { padding-top: 6px; padding-left: 0; }
 .st-key-topbar > * { flex: none; }
 .st-key-topbar > :has(> .st-key-topbar_title) { flex: 1; min-width: 0; }
 body .st-key-topbar_title [data-testid="stText"], body .st-key-topbar_title [data-testid="stText"] * { font: 20px Georgia, 'Noto Serif', serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -422,7 +429,7 @@ body .st-key-moods button p { font-size: 13px; }
 """
 
 LOGIN_CSS = """
-[data-testid="stHeader"], [data-testid="stSidebar"] { display: none; }
+[data-testid="stSidebar"], [data-testid="stExpandSidebarButton"] { display: none; }
 body [data-testid="stMainBlockContainer"] {
     display: flex; flex-direction: column; min-height: 100dvh; max-width: none; margin-left: 47%; width: 53%; padding: 25px 36px;
 }
@@ -486,6 +493,8 @@ body .dn-login p { color: var(--dn-text-muted); font-size: 17px; line-height: 1.
     body [data-testid="stMarkdownContainer"] .dn-login h1 { font-size: 35px; margin: 4px 0 10px; }
     body .dn-login p { font-size: 16px; }
 }
+/* Below the host's own buttons, as for the top bar */
+body .stApp:has([data-testid="stToolbarActionButton"], [data-testid="stMainMenu"]) [data-testid="stMainBlockContainer"] { padding-top: 60px; }
 """
 
 
