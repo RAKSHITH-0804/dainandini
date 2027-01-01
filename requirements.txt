@@ -1,6 +1,6 @@
 # Exact versions for Python 3.14. requirements-dev.txt adds the test tools.
 
-# Used directly by ReflectPulse
+# Used directly by Dainandini
 firebase-admin==7.5.0
 google-auth==2.57.0
 google-cloud-firestore==2.29.0

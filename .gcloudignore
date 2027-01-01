@@ -24,3 +24,9 @@ Testing
 tests
 requirements-dev.txt
 *.md
+
+# Design references and prompts
+Dainandini*.html
+*.pdf
+*prompt*.md
+*prompt*.txt

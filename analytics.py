@@ -67,8 +67,8 @@ def _style(fig: go.Figure, theme: str, title: str) -> go.Figure:
     axis = dict(gridcolor=colors["border"], linecolor=colors["border"], zeroline=False,
                 tickfont=dict(color=colors["text-muted"]), title_font=dict(color=colors["text-muted"]))
     fig.update_layout(
-        title=dict(text=title, x=0.03, font=dict(size=17, color=colors["text"], family=colors["font-heading"])),
-        font=dict(color=colors["text"], family=colors["font-body"]),
+        title=dict(text=title, x=0.03, font=dict(size=17, color=colors["text"], family="Georgia, serif")),
+        font=dict(color=colors["text"], family="Segoe UI, sans-serif"),
         paper_bgcolor=colors["surface-raised"],
         plot_bgcolor=colors["surface-raised"],
         hoverlabel=dict(bgcolor=colors["surface-high"], font_color=colors["text"], bordercolor=colors["border"]),
@@ -104,7 +104,7 @@ def generate_mood_trend_chart(entries: List[Dict[str, Any]], tz: tzinfo, theme: 
     fig = go.Figure(go.Scatter(
         x=dates, y=scores, text=moods, mode="lines+markers",
         line=dict(color=THEMES[theme]["primary"], width=3),
-        marker=dict(size=8, color=THEMES[theme]["chart-marker"]),
+        marker=dict(size=8, color=THEMES[theme]["gold"]),
         hovertemplate="%{x|%d %b %Y, %H:%M}<br>%{text}: %{y}/10<extra></extra>",
     ))
     _style(fig, theme, title)

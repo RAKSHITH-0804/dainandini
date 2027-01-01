@@ -9,7 +9,8 @@ import auth
 import firestore_service
 import gemini_service
 from gemini_service import AIServiceError
-from theme import apply_theme, current_theme, theme_picker
+from brand import LOGO_FILE
+from theme import apply_theme, current_theme, remember_theme, theme_dialog
 from time_utils import to_local, user_timezone
 from ui_safety import safe_image_url, safe_multiline, safe_text
 
@@ -19,20 +20,21 @@ MAX_FILES = 10  # photos, and the same number of voice notes
 MAX_TOTAL_MB = 60  # all attachments of one message; Gemini accepts about 100MB per request
 
 st.set_page_config(
-    page_title="ReflectPulse - Reflective Journal",
-    page_icon="🔮",
+    page_title="Dainandini",
+    page_icon=str(LOGO_FILE),
     layout="wide",
-    initial_sidebar_state="auto",  # open on computers, closed on phones
+    initial_sidebar_state=278,  # width; open on computers, closed on phones
 )
 
 signed_in = st.session_state.get("authenticated") or auth.sync_google_user()
 apply_theme(login_page=not signed_in)
+remember_theme()
 
 if not firestore_service.db:
     st.markdown("""
-        <div class="rp-splash">
-            <div class="rp-brand">🔮 ReflectPulse</div>
-            <div class="rp-muted">We can't reach your journal right now. Please refresh in a moment.</div>
+        <div class="dn-splash">
+            <div class="dn-brand">Dainandini</div>
+            <div class="dn-muted">We can't reach your journal right now. Please refresh in a moment.</div>
         </div>
     """, unsafe_allow_html=True)
     st.stop()
@@ -157,10 +159,10 @@ with st.sidebar:
         reset_conversation()
         st.rerun()
 
-    st.markdown('<div class="rp-section">RECENT REFLECTIONS</div>', unsafe_allow_html=True)
+    st.markdown('<div class="dn-section">RECENT REFLECTIONS</div>', unsafe_allow_html=True)
     with st.container(height=300, border=False, key="history"):
         if not entries:
-            st.markdown('<div class="rp-muted">Your saved reflections will appear here.</div>', unsafe_allow_html=True)
+            st.markdown('<div class="dn-muted">Your saved reflections will appear here.</div>', unsafe_allow_html=True)
         for entry in entries:
             local_date = to_local(entry.get("created_at"), user_tz)
             date_str = local_date.strftime("%b %d") if local_date else "Unknown date"
@@ -186,7 +188,7 @@ with st.sidebar:
                     try:
                         perspective = gemini_service.suggest_perspective(thought)
                         st.markdown(
-                            f'<div class="rp-perspective"><b>Alternative Perspective</b><br>{safe_multiline(perspective)}</div>',
+                            f'<div class="dn-perspective"><b>Alternative Perspective</b><br>{safe_multiline(perspective)}</div>',
                             unsafe_allow_html=True,
                         )
                     except AIServiceError as e:
@@ -197,22 +199,22 @@ with st.sidebar:
     with st.expander("🔒 Privacy & data"):
         st.caption(
             "Your writing, photos and voice notes are sent to Google's Gemini API to create replies and insights. "
-            "ReflectPulse saves your conversation text and insights, but not the photos or voice notes themselves."
+            "Dainandini saves your conversation text and insights, but not the photos or voice notes themselves."
         )
         delete_all_clicked = st.button("Delete all my data", key="delete_all_btn", width="stretch")
 
     picture_src = safe_image_url(user["picture"])
     avatar = (
-        f'<img src="{picture_src}" class="rp-avatar" alt="">'
+        f'<img src="{picture_src}" class="dn-avatar" alt="">'
         if picture_src
-        else f'<div class="rp-avatar">{safe_text((user_name.strip() or "?")[0].upper())}</div>'
+        else f'<div class="dn-avatar">{safe_text((user_name.strip() or "?")[0].upper())}</div>'
     )
     st.markdown(f"""
-        <div class="rp-profile">
+        <div class="dn-profile">
             {avatar}
             <div>
-                <div class="rp-profile-name">{safe_text(user_name)}</div>
-                <div class="rp-profile-email">{safe_text(user_email)}</div>
+                <div class="dn-profile-name">{safe_text(user_name)}</div>
+                <div class="dn-profile-email">{safe_text(user_email)}</div>
             </div>
         </div>
     """, unsafe_allow_html=True)
@@ -230,23 +232,24 @@ with col_bar:
     pills = [f"🔥 <b>{curr_streak}d</b> streak", f"📝 <b>{total_entries}</b> reflections"]
     if entries:
         pills.insert(0, f"Latest mood: <b>{safe_text(entries[0].get('mood_category', '–'))}</b>")
-    pills_html = "".join(f'<span class="rp-pill">{pill}</span>' for pill in pills)
+    pills_html = "".join(f'<span class="dn-pill">{pill}</span>' for pill in pills)
     st.markdown(f"""
-        <div class="rp-topbar">
-            <div class="rp-brand">🔮 ReflectPulse</div>
-            <div class="rp-pills">{pills_html}</div>
+        <div class="dn-topbar">
+            <div class="dn-brand">Dainandini</div>
+            <div class="dn-pills">{pills_html}</div>
         </div>
     """, unsafe_allow_html=True)
 with col_theme:
-    theme_picker()
+    if st.button("Theme", key="theme_btn", icon=":material/palette:", width="stretch"):
+        theme_dialog()
 
 tab_journal, tab_analytics = st.tabs(["✍️ Journal", "📊 Insights"])
 
 # --- Journal tab ---
 with tab_journal:
     st.markdown(f"""
-        <div class="rp-greeting">Hi {safe_text(first_name)}, let's reflect</div>
-        <div class="rp-muted">Write, add a voice note, or share a photo.</div>
+        <div class="dn-greeting">Hi {safe_text(first_name)}, let's reflect</div>
+        <div class="dn-muted">Write, add a voice note, or share a photo.</div>
     """, unsafe_allow_html=True)
 
     if not st.session_state.chat_history:
@@ -413,11 +416,11 @@ with tab_journal:
 with tab_analytics:
     avg_mood = sum(e.get("mood_score", 5) for e in entries) / total_entries if total_entries else 0
     st.markdown(f"""
-        <div class="rp-metrics">
-            <div class="rp-metric"><span>Current streak (days)</span><strong>{curr_streak}</strong></div>
-            <div class="rp-metric"><span>Best streak (days)</span><strong>{max_streak}</strong></div>
-            <div class="rp-metric"><span>Reflections</span><strong>{total_entries}</strong></div>
-            <div class="rp-metric"><span>Average mood (of 10)</span><strong>{avg_mood:.1f}</strong></div>
+        <div class="dn-metrics">
+            <div class="dn-metric"><span>Current streak (days)</span><strong>{curr_streak}</strong></div>
+            <div class="dn-metric"><span>Best streak (days)</span><strong>{max_streak}</strong></div>
+            <div class="dn-metric"><span>Reflections</span><strong>{total_entries}</strong></div>
+            <div class="dn-metric"><span>Average mood (of 10)</span><strong>{avg_mood:.1f}</strong></div>
         </div>
     """, unsafe_allow_html=True)
 
@@ -431,7 +434,7 @@ with tab_analytics:
         st.warning("The charts couldn't load. Please refresh in a moment.")
 
     st.markdown("### 🌌 Weekly Digest")
-    st.markdown('<div class="rp-muted">A short summary of your moods and themes from the past 7 days.</div>', unsafe_allow_html=True)
+    st.markdown('<div class="dn-muted">A short summary of your moods and themes from the past 7 days.</div>', unsafe_allow_html=True)
     if st.button("✨ Generate Weekly Digest", width="stretch"):
         week_ago = datetime.now(user_tz) - timedelta(days=7)
         localized = [{**e, "created_at": to_local(e.get("created_at"), user_tz)} for e in entries]
@@ -449,7 +452,7 @@ with tab_analytics:
                     st.warning(str(e))
 
 st.markdown("""
-    <div class="rp-footer rp-muted">
-        ReflectPulse is an AI journaling companion for personal insight, not medical or mental health advice.
+    <div class="dn-footer dn-muted">
+        Dainandini is an AI journaling companion for personal insight, not medical or mental health advice.
     </div>
 """, unsafe_allow_html=True)

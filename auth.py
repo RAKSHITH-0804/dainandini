@@ -3,6 +3,7 @@ import logging
 import streamlit as st
 
 from config import IS_PRODUCTION  # importing config also loads .env
+from theme import current_theme, theme_colors, theme_dialog
 
 logger = logging.getLogger(__name__)
 
@@ -77,7 +78,9 @@ def set_authenticated_user(email: str, name: str = None, picture: str = None, us
 
 def logout_user():
     """Clear everything held for this user, including the sign-in cookie."""
+    theme = current_theme()
     st.session_state.clear()
+    st.session_state.theme = theme
     if st.user.get("is_logged_in", False):
         st.logout()  # deletes the cookie and reloads the page
         st.stop()
@@ -93,18 +96,21 @@ GOOGLE_LOGO = """<svg viewBox="0 0 24 24" aria-hidden="true">
 def show_login_page():
     """Login page. Its styles are in theme.py."""
     st.markdown("""
-        <div class="rp-login">
-            <div class="rp-login-brand">🔮 ReflectPulse</div>
-            <div class="rp-login-title">Turn scattered thoughts into clarity with <span>Gemini</span></div>
-            <div class="rp-muted">Journal by text, voice or photo, and get gentle questions and a clearer view of your days.</div>
+        <div class="dn-login">
+            <div class="dn-login-brand">Dainandini</div>
+            <div class="dn-login-title">Turn scattered thoughts into clarity with <span>Gemini</span></div>
+            <div class="dn-muted">Journal by text, voice or photo, and get gentle questions and a clearer view of your days.</div>
         </div>
     """, unsafe_allow_html=True)
 
+    if st.button(theme_colors()["name"], key="login_theme_btn", icon=":material/palette:"):
+        theme_dialog()
+
     with st.container(key="login_card"):
         st.markdown(f"""
-            <div class="rp-login-card">{GOOGLE_LOGO}
+            <div class="dn-login-card">{GOOGLE_LOGO}
                 <div>Continue with your Google account</div>
-                <div class="rp-muted">ReflectPulse never sees your password.</div>
+                <div class="dn-muted">Dainandini never sees your password.</div>
             </div>
         """, unsafe_allow_html=True)
         show_sign_in_result()
@@ -115,15 +121,15 @@ def show_login_page():
             st.rerun()
 
     st.markdown("""
-        <div class="rp-features">
-            <div class="rp-feature">🛡️<b>Your own journal space</b>
-                <div class="rp-muted">Entries are saved under your Google account ID, and the app only loads them after you sign in. They are sent to Gemini to write replies and insights.</div>
+        <div class="dn-features">
+            <div class="dn-feature">🛡️<b>Your own journal space</b>
+                <div class="dn-muted">Entries are saved under your Google account ID, and the app only loads them after you sign in. They are sent to Gemini to write replies and insights.</div>
             </div>
-            <div class="rp-feature">💬<b>Speak, type, or show</b>
-                <div class="rp-muted">Add voice notes and photos to your writing. Gemini considers them together.</div>
+            <div class="dn-feature">💬<b>Speak, type, or show</b>
+                <div class="dn-muted">Add voice notes and photos to your writing. Gemini considers them together.</div>
             </div>
-            <div class="rp-feature">📈<b>See your patterns</b>
-                <div class="rp-muted">Follow your mood, themes and streaks, and get a weekly digest.</div>
+            <div class="dn-feature">📈<b>See your patterns</b>
+                <div class="dn-muted">Follow your mood, themes and streaks, and get a weekly digest.</div>
             </div>
         </div>
     """, unsafe_allow_html=True)

@@ -17,6 +17,7 @@ with patch("google.cloud.secretmanager.SecretManagerServiceClient", side_effect=
     import auth  # noqa: F401 - loads config
     import firestore_service
     import gemini_service as gs
+    import theme
 
 from streamlit.testing.v1 import AppTest
 
@@ -37,6 +38,7 @@ def app():
     chat = MagicMock()
     chat.send_message.return_value = SimpleNamespace(text="AI reply")
     with patch.object(firestore_service, "get_journal_entries", return_value=entries), \
+         patch.object(theme, "remember_theme"), \
          patch.object(firestore_service, "create_journal_entry") as create, \
          patch.object(firestore_service, "update_journal_entry", return_value=True) as update, \
          patch.object(firestore_service, "delete_journal_entry", return_value=True) as delete, \
