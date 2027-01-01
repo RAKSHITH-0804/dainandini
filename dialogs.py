@@ -10,23 +10,28 @@ import streamlit as st
 
 import auth
 import conversation
+import entry_list
 import firestore_service
 from brand import MOODS
-from entries import entry_day, entry_title
+from entries import entry_day, entry_title, search
 from theme import theme_colors, theme_dialog
 
 logger = logging.getLogger(__name__)
+
+MAX_RESULTS = 30
 
 
 def request(name: str, **details):
     st.session_state.dialog = (name, details)
 
 
-def show_requested(today: date, tz):
+def show_requested(entries: list, today: date, tz):
     """Open the dialog asked for during this run, if any."""
     name, details = st.session_state.pop("dialog", (None, {}))
     if name == "save":
         save_dialog(today, tz)
+    elif name == "search":
+        search_dialog(entries, tz)
     elif name:
         {"theme": theme_dialog, "settings": settings_dialog, "delete": delete_dialog,
          "delete_all": delete_all_dialog, "leave": leave_dialog}[name](**details)
@@ -61,6 +66,31 @@ def leave_dialog(action: str, **details):
             st.rerun()
         if st.button("Discard", key="leave_confirm_btn", type="tertiary"):
             _go(action, **details)
+
+
+def open_entry(entry: dict):
+    """Show a saved entry. If it is already open, go back to it and keep unsaved messages."""
+    state = st.session_state
+    if (state.active_entry or {}).get("id") == entry["id"]:
+        state.page = "journal"
+        st.rerun()
+    leave("open", entry=entry)
+
+
+@st.dialog("Search reflections")
+def search_dialog(entries: list, tz):
+    query = st.text_input("Search", key="search_text", label_visibility="collapsed",
+                          placeholder="Search titles, text or places, then press Enter")
+    found = search(entries, query)
+    if not found:
+        st.caption("Nothing found." if entries else "Saved reflections will appear here.")
+        return
+    entry = entry_list.show(found[:MAX_RESULTS], tz, key="found")
+    if len(found) > MAX_RESULTS:
+        st.caption(f"Showing the newest {MAX_RESULTS} of {len(found)}. Add a word to narrow it down.")
+    if entry:
+        open_entry(entry)
+        st.rerun()  # the entry has unsaved messages in its way: show that question instead
 
 
 # --- Saving and deleting ---
