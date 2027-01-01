@@ -4,6 +4,7 @@ from datetime import date
 
 import streamlit as st
 
+import config
 import dialogs
 import entry_list
 from brand import data_uri, face_svg
@@ -49,7 +50,7 @@ def render(entries: list, today: date, tz):
 
         with st.container(key="calendar_day_head", horizontal=True, vertical_alignment="center", horizontal_alignment="distribute"):
             st.markdown(f"## {chosen.day} {chosen:%b %Y}")
-            if chosen <= today and st.button("New reflection", key="cal_new", type="primary"):
+            if not config.DEMO_MODE and chosen <= today and st.button("New reflection", key="cal_new", type="primary"):
                 dialogs.leave("new", day=chosen)
 
         of_day = [e for e in entries if entry_day(e, tz) == chosen]

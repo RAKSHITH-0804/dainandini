@@ -12,6 +12,20 @@ load_dotenv()
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
 
+
+
+def is_demo_mode():
+    """True if DEMO_MODE is on, in the environment or at the top of the Streamlit secrets."""
+    value = os.environ.get("DEMO_MODE")
+    if value is None:
+        try:
+            value = st.secrets.get("DEMO_MODE", "")
+        except Exception:  # no secrets.toml
+            value = ""
+    return str(value).strip().lower() in ("1", "true", "yes", "on")
+
+
+DEMO_MODE = is_demo_mode()  # public, read-only demo without any Google service
 PROJECT_ID = os.environ.get("GCP_PROJECT_ID")
 FIREBASE_KEY_PATH = os.environ.get("FIREBASE_APPLICATION_CREDENTIALS")  # local development only
 IS_PRODUCTION = "K_SERVICE" in os.environ  # set by Cloud Run
@@ -45,4 +59,4 @@ def get_gemini_api_key():
         return None
 
 
-GEMINI_API_KEY = get_gemini_api_key()
+GEMINI_API_KEY = None if DEMO_MODE else get_gemini_api_key()

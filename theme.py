@@ -276,6 +276,13 @@ body .stApp:has([data-testid="stExpandSidebarButton"]) .st-key-topbar { padding-
 body .st-key-topbar_title [data-testid="stText"], body .st-key-topbar_title [data-testid="stText"] * { font: 20px Georgia, 'Noto Serif', serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .st-key-topbar button p { white-space: nowrap; }
 
+/* ---------- Public demo ---------- */
+.dn-demo { background: var(--dn-surface-high); border-radius: 10px; color: var(--dn-text); font-size: 14px; padding: 7px 14px; text-align: center; }
+.dn-sample { display: inline-block; border: 1px solid var(--dn-gold); border-radius: 999px; color: var(--dn-text); font: 600 12px 'Segoe UI', system-ui, Roboto, Arial, sans-serif; padding: 2px 9px; }
+body .stApp textarea:disabled, body .stApp textarea:disabled::placeholder { -webkit-text-fill-color: var(--dn-text-muted); opacity: 1; cursor: not-allowed; }
+body [data-testid="stPills"] button { background: var(--dn-surface); border: 1px solid var(--dn-border); color: var(--dn-text); }
+body [data-testid="stPills"] button:is([aria-checked="true"], [kind="pillsActive"]) { background: var(--dn-surface-high); border-color: var(--dn-primary-text); }
+
 /* ---------- Composer ---------- */
 body [data-testid="stChatInput"] > div {
     background: var(--dn-surface); border: 1px solid var(--dn-border); border-radius: 18px; padding: 16px 18px 12px;

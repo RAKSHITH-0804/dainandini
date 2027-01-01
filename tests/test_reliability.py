@@ -1,10 +1,14 @@
 """Model fallback, upload limits, configuration and deleting all data."""
 import io
+import threading
+import time
 import tomllib
 from datetime import date
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+import httpx
 import pytest
 from google import genai
 from google.genai import types
@@ -23,22 +27,69 @@ class ApiError(Exception):
         self.code = code
 
 
-def test_models_are_different():
-    assert gs.PRIMARY_MODEL != gs.FALLBACK_MODEL
+def test_models():
+    assert (gs.PRIMARY_MODEL, gs.FALLBACK_MODEL) == ("gemini-3.5-flash-lite", "gemini-3.6-flash")
 
 
-@pytest.mark.parametrize("code, tries", [(503, 3), (404, 1)])
-def test_generation_falls_back(code, tries):
-    def generate(model, **_):
-        if model == gs.PRIMARY_MODEL:
-            raise ApiError(code)
-        return SimpleNamespace(text="from fallback")
-
+@pytest.mark.parametrize("error", [ApiError(503), ApiError(429), ApiError(504), ApiError(404), httpx.ReadTimeout("slow")])
+def test_each_model_gets_one_attempt(error):
     client = MagicMock()
-    client.models.generate_content.side_effect = generate
-    with patch.object(gs, "client", client), patch.object(gs.time, "sleep"):
+    client.models.generate_content.side_effect = [error, SimpleNamespace(text="from fallback")]
+    with patch.object(gs, "client", client):
         assert gs.suggest_perspective("sad") == "from fallback"
-    assert client.models.generate_content.call_count == tries + 1
+    assert [c.kwargs["model"] for c in client.models.generate_content.call_args_list] == [gs.PRIMARY_MODEL, gs.FALLBACK_MODEL]
+
+
+def limits(call):
+    options = call.kwargs["config"].http_options
+    return options.timeout, options.retry_options.attempts
+
+
+def test_time_limits_are_longer_with_files():
+    client = MagicMock()
+    client.models.generate_content.return_value = SimpleNamespace(text=ANALYSIS_JSON)
+    chat = MagicMock()
+    chat.send_message.return_value = SimpleNamespace(text="ok")
+    with patch.object(gs, "client", client):
+        gs.analyze_reflection([{"role": "user", "content": "a"}])
+        gs.analyze_reflection([{"role": "user", "content": "a"}], image_files=[(PNG, "image/png")])
+        gs.send_chat_message(chat, "a")
+        gs.send_chat_message(chat, "a", audio_files=[(b"x", "audio/wav")])
+    assert [limits(c) for c in client.models.generate_content.call_args_list] == [(15000, 1), (60000, 1)]
+    assert [limits(c) for c in chat.send_message.call_args_list] == [(15000, 1), (60000, 1)]
+    assert chat.send_message.call_args.kwargs["config"].system_instruction == gs.SECURITY_CONSTITUTION
+
+
+def test_slow_gemini_really_times_out(monkeypatch):
+    """The real SDK against a local server that is too slow for the first model."""
+    asked = []
+
+    class Slow(BaseHTTPRequestHandler):
+        def do_POST(self):
+            asked.append(self.path)
+            self.rfile.read(int(self.headers["Content-Length"]))
+            if gs.PRIMARY_MODEL in self.path:
+                time.sleep(3)
+                return
+            body = b'{"candidates": [{"content": {"role": "model", "parts": [{"text": "made it"}]}}]}'
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Slow)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setattr(gs, "TEXT_TIMEOUT_SECONDS", 1)
+    monkeypatch.setattr(gs, "client", genai.Client(api_key="fake", http_options=types.HttpOptions(
+        base_url=f"http://127.0.0.1:{server.server_port}")))
+    started = time.monotonic()
+    assert gs.send_chat_message(gs.create_chat_session(), "hi") == "made it"
+    assert time.monotonic() - started < 2.5 and len(asked) == 2
+    server.shutdown()
 
 
 def test_bad_requests_do_not_fall_back():
@@ -92,6 +143,8 @@ def png():
 
 
 PNG = png()
+ANALYSIS_JSON = gs.ReflectionResponse(
+    summary="s", mood_category="Joy", mood_score=8, theme_tags=["Work"], reflection_prompt="?").model_dump_json()
 
 
 def file(name, size=1, mime="image/png", data=PNG):

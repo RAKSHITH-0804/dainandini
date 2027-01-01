@@ -62,15 +62,17 @@ def test_bad_analysis_is_not_logged_with_content(caplog):
     assert "PRIVATE-DIARY" not in caplog.text
 
 
-def test_chat_retries_then_fails_safely():
+def test_chat_fails_safely_when_both_models_are_busy():
+    class Busy(Exception):
+        code = 503
+
     chat = MagicMock()
-    chat.send_message.side_effect = RuntimeError(f"503 {SECRET}")
+    chat.send_message.side_effect = Busy(SECRET)
     client = MagicMock()
     client.chats.create.return_value = chat  # the fallback model is busy too
-    with patch.object(gs, "client", client), patch.object(gs.time, "sleep"), \
-         pytest.raises(gs.AIServiceError) as err:
+    with patch.object(gs, "client", client), pytest.raises(gs.AIServiceError) as err:
         gs.send_chat_message(chat, "hi")
-    assert chat.send_message.call_count == 6
+    assert chat.send_message.call_count == 2
     assert str(err.value) == gs.USER_FACING_BUSY_MESSAGE
 
 

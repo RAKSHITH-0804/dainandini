@@ -6,7 +6,9 @@ import streamlit as st
 
 import auth
 import calendar_page
+import config
 import conversation
+import demo
 import dialogs
 import firestore_service
 import insights
@@ -27,10 +29,14 @@ st.set_page_config(
     initial_sidebar_state=278,  # width; open on computers, closed on phones
 )
 
-signed_in = st.session_state.get("authenticated") or auth.sync_google_user()
+if config.DEMO_MODE:
+    st.session_state.user = demo.USER
+    signed_in = True
+else:
+    signed_in = st.session_state.get("authenticated") or auth.sync_google_user()
 apply_theme(login_page=not signed_in)
 
-if not firestore_service.db:
+if not config.DEMO_MODE and not firestore_service.db:
     st.warning("We can't reach your journal right now. Please refresh in a moment.")
     st.stop()
 
@@ -49,7 +55,10 @@ tz = user_timezone()
 today = datetime.now(tz).date()
 
 try:
-    entries = newest_first(firestore_service.get_journal_entries(state.user["id"]), tz)
+    if config.DEMO_MODE:
+        entries = demo.entries(today)
+    else:
+        entries = newest_first(firestore_service.get_journal_entries(state.user["id"]), tz)
 except Exception:
     logger.exception("Could not load reflections")
     st.warning("We couldn't load your saved reflections right now. They are still stored; please refresh in a moment.")
@@ -57,6 +66,8 @@ except Exception:
 
 shell.sidebar(entries, today, tz)
 shell.top_bar()
+if config.DEMO_MODE:
+    demo.banner()
 
 if state.page == "insights":
     insights.render(entries, today, tz)

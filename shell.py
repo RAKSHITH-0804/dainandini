@@ -3,6 +3,7 @@ from datetime import date
 
 import streamlit as st
 
+import config
 import dialogs
 from brand import APP_NAME
 from entries import entry_title, grouped
@@ -71,6 +72,8 @@ def top_bar():
             if st.button("Back to chat", key="back_btn", type="primary"):
                 state.page = "journal"
                 st.rerun()
+            return
+        if config.DEMO_MODE:
             return
         if state.active_entry and st.button("", key="delete_btn", icon=":material/delete:", type="tertiary", help="Delete reflection"):
             dialogs.request("delete", entry=state.active_entry)

@@ -1,6 +1,8 @@
 """Perspective Shift: a gentle second look at a difficult thought."""
 import streamlit as st
 
+import config
+import demo
 import gemini_service
 from gemini_service import AIServiceError
 from ui_safety import safe_multiline
@@ -12,6 +14,9 @@ def render():
         st.markdown('<div class="dn-page"><h1>Perspective Shift</h1></div>', unsafe_allow_html=True)
         with st.container(key="shift_card"):
             st.markdown("## What’s been bothering you?")
+            if config.DEMO_MODE:
+                _sample()
+                return
             thought = st.text_area(
                 "A thought", key="shift_thought", height=116, label_visibility="collapsed",
                 placeholder="I keep comparing my progress to others…",
@@ -35,3 +40,12 @@ def render():
                         state.page = "journal"
                         st.rerun()
             st.caption("Replies come from Gemini and are for reflection only. This isn't medical advice.")
+
+
+def _sample():
+    """The demo's fixed thought and reply."""
+    st.text_area("A thought", value=demo.THOUGHT, key="demo_thought", height=116, label_visibility="collapsed", disabled=True)
+    if st.button("Explore another angle", key="shift_btn", icon=":material/wand_stars:", type="primary"):
+        with st.container(key="shift_note"):
+            st.markdown(f'<div class="dn-note">{demo.SAMPLE}<br>{safe_multiline(demo.PERSPECTIVE)}</div>', unsafe_allow_html=True)
+    st.caption("Written for this demo, not by an AI model. This isn't medical advice.")

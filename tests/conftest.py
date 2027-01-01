@@ -1,4 +1,5 @@
 """Shared fakes: tests never touch real Gemini, Firestore or secrets."""
+import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -9,6 +10,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+
+os.environ["DEMO_MODE"] = "false"  # whatever a local .env says
 
 # Keep module imports away from real Google services
 with patch("google.cloud.secretmanager.SecretManagerServiceClient", side_effect=RuntimeError("offline")), \
