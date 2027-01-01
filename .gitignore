@@ -66,8 +66,7 @@ venv.bak/
 .DS_Store
 Thumbs.db
 
-
-
-# Readme files
-   README2.md
-   README3.md
+# Local notes and personal test recordings
+README2.md
+README3.md
+Testing/

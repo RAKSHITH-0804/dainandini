@@ -1,4 +1,4 @@
-streamlit==1.62.0
+streamlit[auth]==1.62.0
 plotly
 pandas
 google-genai
@@ -7,4 +7,3 @@ firebase-admin
 google-cloud-secret-manager
 python-dotenv
 google-auth
-requests

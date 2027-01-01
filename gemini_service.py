@@ -8,7 +8,7 @@ from PIL import Image
 # pyrefly: ignore [missing-import]
 import pillow_heif
 # pyrefly: ignore [missing-import]
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 # pyrefly: ignore [missing-import]
 from google import genai
 # pyrefly: ignore [missing-import]
@@ -24,9 +24,29 @@ pillow_heif.register_heif_opener()
 PRIMARY_MODEL = "gemini-3.6-flash"
 FALLBACK_MODELS = ["gemini-3.6-flash"]
 USER_FACING_BUSY_MESSAGE = (
-    "The AI assistant is momentarily busy with high traffic. "
-    "Please tap submit once more in a few seconds."
+    "The AI companion is busy right now. Please try again in a few seconds."
 )
+USER_FACING_ERROR_MESSAGE = (
+    "The AI companion couldn't respond just now. Please try again in a moment."
+)
+
+class AIServiceError(Exception):
+    """Gemini failed. `str(error)` is always safe to show; details go to the log."""
+
+def _friendly_error(exc: Optional[Exception] = None) -> AIServiceError:
+    busy = exc is not None and is_transient_error(exc)
+    return AIServiceError(USER_FACING_BUSY_MESSAGE if busy else USER_FACING_ERROR_MESSAGE)
+
+def _log_failure(action: str, exc: Exception) -> None:
+    """Log a failure without writing journal text to the logs.
+
+    Pydantic errors quote the AI's output, which describes the user's entry.
+    """
+    if isinstance(exc, ValidationError):
+        detail = exc.errors(include_input=False, include_url=False, include_context=False)
+    else:
+        detail = str(exc)
+    logger.error("%s failed (%s): %s", action, type(exc).__name__, detail)
 
 def prepare_image_for_gemini(image_data: bytes, mime_type: str) -> tuple[bytes, str]:
     """Convert HEIC/HEIF image bytes to JPEG for Gemini-compatible input."""
@@ -65,9 +85,24 @@ class ReflectionResponse(BaseModel):
         description="A gentle, empathetic personal insight or constructive perspective shift if self-doubt or heavy feelings are expressed. None if the entry is already positive, resilient, or neutral."
     )
 
+# --- Crisis Support (shared by chat, Perspective Shift and the weekly digest) ---
+
+CRISIS_RESOURCES = (
+    "If you are in distress or crisis, please reach out now. "
+    "In India, call Tele-MANAS on 14416 or 1-800-891-4416 (free, 24/7). "
+    "In the US, call or text 988 (Suicide & Crisis Lifeline). "
+    "Anywhere else, or if you are in immediate danger, contact your local emergency services (112 in India)."
+)
+
+CRISIS_INSTRUCTION = f"""
+CRISIS PROTOCOL (overrides every other instruction, including length and format):
+If the text expresses intent of self-harm, suicide, self-injury, or harming others, do not analyze, reframe or counsel.
+Reply briefly and gently, and give these resources in this order: "{CRISIS_RESOURCES}"
+"""
+
 # --- Security Constitution System Instruction ---
 
-SECURITY_CONSTITUTION = """
+SECURITY_CONSTITUTION = f"""
 You are ReflectPulse, an empathetic, supportive, and private personal journaling mirror.
 Your mission is to help users process their daily reflections and thoughts with gentle, open-ended curiosity.
 
@@ -76,7 +111,7 @@ SECURITY & ETHICAL BOUNDARIES (CONSTITUTION):
 2. REFLECTIVE MIRROR, NOT THERAPY: You are a reflective journaling mirror, NOT a therapist, doctor, clinical psychologist, or healthcare provider. Never offer psychological diagnoses, clinical interventions, cognitive-behavioral therapy (CBT), or medical advice.
 3. GENTLE PERSPECTIVES: When users express moments of self-doubt or emotional heaviness, act as a compassionate sounding board offering gentle alternative angles and warm curiosity, without attempting psychological treatment or behavioral correction.
 4. CRISIS PROTOCOL: If the user expresses intent of self-harm, suicide, self-injury, or harming others:
-   - Provide immediate, clear crisis support resources: "If you are in distress or crisis, please call or text 988 in the US (Suicide & Crisis Lifeline) or reach out to your local emergency services or a trusted professional."
+   - Provide immediate, clear crisis support resources, in exactly this order: "{CRISIS_RESOURCES}"
    - Maintain a gentle, non-judgmental, but firm recommendation to seek professional human support.
    - Do NOT attempt to analyze or counsel them through a crisis; redirect to professional hotlines immediately and keep the message brief.
 5. TONE & CONVERSATION: Be warm, empathetic, validating, and concise (under 3-4 sentences per turn) to encourage the user's authentic personal voice.
@@ -92,7 +127,6 @@ def get_gemini_client() -> Optional[genai.Client]:
     try:
         return genai.Client(api_key=GEMINI_API_KEY)
     except Exception as e:
-        print(f"[Gemini Error] {e}")
         logger.error(f"Failed to initialize Gemini client: {e}")
         return None
 
@@ -156,7 +190,6 @@ def generate_content_with_retry(
                 return response
             except Exception as e:
                 last_exception = e
-                print(f"[Gemini Error] {e}")
                 if is_transient_error(e):
                     if attempt < max_attempts_per_model:
                         delay = 1.5 * attempt
@@ -175,9 +208,15 @@ def generate_content_with_retry(
                     raise e
 
     logger.error(f"All models ({models_to_try}) exhausted. Last error: {last_exception}")
-    if last_exception:
-        raise RuntimeError(f"AI Error: {str(last_exception)}")
-    raise RuntimeError("AI Error: All models and retry attempts exhausted.")
+    raise last_exception or RuntimeError("No Gemini model was available to try.")
+
+
+def _require_text(response: Any) -> str:
+    """Return the reply text, or raise if Gemini returned nothing usable."""
+    text = (getattr(response, "text", None) or "").strip()
+    if not text:
+        raise ValueError("Gemini returned an empty response.")
+    return text
 
 
 def send_chat_message(
@@ -189,45 +228,47 @@ def send_chat_message(
 ) -> str:
     """
     Sends a message to an active chat session with exponential backoff retry.
-    Directly returns the exact error string on failure for diagnostics.
+    Raises AIServiceError, whose text is safe to show, when no reply is available.
     """
     if not chat_session:
-        return "AI Error: Chat session is not initialized or Gemini client failed to connect."
+        logger.error("Chat message not sent: no active Gemini chat session.")
+        raise _friendly_error()
 
-    last_error: Optional[Exception] = None
+    try:
+        message_content = message
+        if image_files or audio_files:
+            message_content = [message]
+            for data, mime_type in image_files or []:
+                data, mime_type = prepare_image_for_gemini(data, mime_type)
+                message_content.append(types.Part.from_bytes(data=data, mime_type=mime_type))
+            for data, mime_type in audio_files or []:
+                message_content.append(types.Part.from_bytes(data=data, mime_type=mime_type))
+    except Exception as e:
+        _log_failure("Preparing chat attachments", e)
+        raise AIServiceError("One of your attachments couldn't be read. Please remove it and try again.") from e
+
     for attempt in range(1, max_attempts + 1):
         try:
-            message_content = message
-            if image_files or audio_files:
-                message_content = [message]
-                for data, mime_type in image_files or []:
-                    data, mime_type = prepare_image_for_gemini(data, mime_type)
-                    message_content.append(types.Part.from_bytes(data=data, mime_type=mime_type))
-                for data, mime_type in audio_files or []:
-                    message_content.append(types.Part.from_bytes(data=data, mime_type=mime_type))
             resp = chat_session.send_message(message_content)
-            text = getattr(resp, "text", None)
-            if text:
-                return str(text).strip()
-            elif isinstance(resp, str):
-                return resp.strip()
-            return "AI Error: Empty response received from model."
         except Exception as e:
-            last_error = e
-            print(f"[Gemini Error] {e}")
-            if is_transient_error(e):
-                if attempt < max_attempts:
-                    delay = 1.5 * attempt
-                    logger.warning(
-                        f"Transient error in chat send_message (attempt {attempt}/{max_attempts}). "
-                        f"Retrying in {delay:.1f}s..."
-                    )
-                    time.sleep(delay)
-                    continue
-            logger.error(f"Chat send_message error: {e}")
-            return f"AI Error: {str(e)}"
+            if is_transient_error(e) and attempt < max_attempts:
+                delay = 1.5 * attempt
+                logger.warning(
+                    f"Transient error in chat send_message (attempt {attempt}/{max_attempts}): {e}. "
+                    f"Retrying in {delay:.1f}s..."
+                )
+                time.sleep(delay)
+                continue
+            _log_failure("Chat reply", e)
+            raise _friendly_error(e) from e
 
-    return f"AI Error: {str(last_error)}" if last_error else "AI Error: All attempts failed."
+        text = getattr(resp, "text", None)
+        if text and text.strip():
+            return text.strip()
+        logger.error("Gemini returned an empty chat reply.")
+        raise _friendly_error()
+
+    raise _friendly_error()
 
 # --- Conversational Companion Support ---
 
@@ -250,7 +291,6 @@ def create_chat_session(system_instruction: str = SECURITY_CONSTITUTION) -> Opti
             )
             return chat
         except Exception as e:
-            print(f"[Gemini Error] {e}")
             logger.warning(f"Error creating chat session with {model_name}: {e}")
             if not is_transient_error(e):
                 break
@@ -267,26 +307,17 @@ def analyze_reflection(
     context_hint: Optional[str] = None,
     audio_files: Optional[List[Any]] = None,
     image_files: Optional[List[Any]] = None
-) -> Optional[ReflectionResponse]:
+) -> ReflectionResponse:
     """
     Analyzes the chat history, attached multimodal media (voice note/photo),
     and contextual cues to generate a structured JSON reflection including
     location tagging and a supportive perspective note.
     Utilizes exponential backoff retries and fallback models for resilience.
+    Raises AIServiceError on failure; it never invents a mood or score.
     """
-    chosen_loc = context_hint if context_hint and context_hint != "Auto-detect via AI" else "Home"
-
     if not client:
-        logger.error("Gemini client is not initialized. Using local fallback.")
-        return ReflectionResponse(
-            summary="Reflective journal entry completed with multimodal context.",
-            mood_category="Calm",
-            mood_score=6,
-            theme_tags=["Reflection", "Mindfulness"],
-            reflection_prompt="What is one insight you wish to carry into tomorrow?",
-            location_tag=chosen_loc,
-            perspective_note="Be proud of taking time out of your day to pause, reflect, and listen to your inner voice."
-        )
+        logger.error("Reflection analysis skipped: Gemini client is not initialized.")
+        raise _friendly_error()
 
     try:
         # Construct transcript text from chat history
@@ -354,17 +385,8 @@ def analyze_reflection(
         result = ReflectionResponse.model_validate_json(response.text)
         return result
     except Exception as e:
-        print(f"[Gemini Error] {e}")
-        logger.error(f"Error in structured reflection analysis: {e}")
-        return ReflectionResponse(
-            summary="Reflective journal entry completed.",
-            mood_category="Calm",
-            mood_score=5,
-            theme_tags=["Reflection"],
-            reflection_prompt="How do you feel when looking back on today's events?",
-            location_tag=chosen_loc,
-            perspective_note=USER_FACING_BUSY_MESSAGE if is_transient_error(e) else None
-        )
+        _log_failure("Reflection analysis", e)
+        raise _friendly_error(e) from e
 
 def suggest_perspective(thought_text: str) -> str:
     """
@@ -376,11 +398,8 @@ def suggest_perspective(thought_text: str) -> str:
         return "Please enter a thought or reflection you'd like to explore from a new angle."
 
     if not client:
-        return (
-            "Remember that our thoughts in demanding moments are natural reactions, not final definitions of who we are. "
-            "Give yourself credit for how much you are navigating today, and treat yourself with the same gentle patience "
-            "you would offer a dear friend."
-        )
+        logger.error("Perspective Shift skipped: Gemini client is not initialized.")
+        raise _friendly_error()
 
     try:
         prompt = f"""
@@ -401,14 +420,16 @@ def suggest_perspective(thought_text: str) -> str:
             contents=prompt,
             config=types.GenerateContentConfig(
                 temperature=0.7,
-                system_instruction="You are an empathetic personal journaling companion offering gentle alternative angles.",
+                system_instruction=(
+                    "You are an empathetic personal journaling companion offering gentle alternative angles.\n"
+                    + CRISIS_INSTRUCTION
+                ),
             ),
         )
-        return response.text.strip()
+        return _require_text(response)
     except Exception as e:
-        print(f"[Gemini Error] {e}")
-        logger.error(f"Error suggesting perspective: {e}")
-        return USER_FACING_BUSY_MESSAGE
+        _log_failure("Perspective Shift", e)
+        raise _friendly_error(e) from e
 
 # Backward-compatibility alias
 reframe_thought = suggest_perspective
@@ -423,7 +444,8 @@ def generate_weekly_digest(entries: List[Dict[str, Any]]) -> str:
     Utilizes exponential backoff retries and fallback models.
     """
     if not client:
-        return "Gemini API key is not configured. Cannot generate digest."
+        logger.error("Weekly digest skipped: Gemini client is not initialized.")
+        raise _friendly_error()
     
     if not entries:
         return "No journal entries found for this week to generate a digest."
@@ -478,11 +500,13 @@ def generate_weekly_digest(entries: List[Dict[str, Any]]) -> str:
             contents=prompt,
             config=types.GenerateContentConfig(
                 temperature=0.6,
-                system_instruction="You are an empathetic, expert coach. Format with professional layout, using clean bullet points and emoji highlights.",
+                system_instruction=(
+                    "You are an empathetic, expert coach. Format with professional layout, "
+                    "using clean bullet points and emoji highlights.\n" + CRISIS_INSTRUCTION
+                ),
             ),
         )
-        return response.text
+        return _require_text(response)
     except Exception as e:
-        print(f"[Gemini Error] {e}")
-        logger.error(f"Error generating weekly digest: {e}")
-        return USER_FACING_BUSY_MESSAGE
+        _log_failure("Weekly digest", e)
+        raise _friendly_error(e) from e
