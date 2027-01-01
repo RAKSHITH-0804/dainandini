@@ -272,29 +272,48 @@ def send_chat_message(
 
 # --- Conversational Companion Support ---
 
-def create_chat_session(system_instruction: str = SECURITY_CONSTITUTION) -> Optional[Any]:
+def build_chat_history(messages: List[Dict[str, str]]) -> List[types.Content]:
     """
-    Spawns a new multi-turn chat session with system instruction enforcement,
-    attempting fallback models if the primary model is unavailable.
+    Turn saved messages into Gemini history. It starts at the first user message,
+    because Gemini rejects a history that opens with a model turn, and stops at the
+    last reply, because unanswered messages are sent again with the next one.
+    """
+    turns = [m for m in messages if (m.get("content") or "").strip()]
+    while turns and turns[0]["role"] != "user":
+        turns.pop(0)
+    while turns and turns[-1]["role"] == "user":
+        turns.pop()
+    return [
+        types.Content(
+            role="user" if m["role"] == "user" else "model",
+            parts=[types.Part(text=m["content"])],
+        )
+        for m in turns
+    ]
+
+def create_chat_session(
+    messages: Optional[List[Dict[str, str]]] = None,
+    system_instruction: str = SECURITY_CONSTITUTION,
+) -> Optional[Any]:
+    """
+    Start a multi-turn chat with the system instruction. Pass `messages` to
+    continue a saved reflection. Returns None if Gemini isn't configured.
     """
     if not client:
         return None
-    for model_name in [PRIMARY_MODEL] + FALLBACK_MODELS:
-        try:
-            chat = client.chats.create(
-                model=model_name,
-                config=types.GenerateContentConfig(
-                    system_instruction=system_instruction,
-                    temperature=0.7,
-                    top_p=0.9,
-                )
-            )
-            return chat
-        except Exception as e:
-            logger.warning(f"Error creating chat session with {model_name}: {e}")
-            if not is_transient_error(e):
-                break
-    return None
+    try:
+        return client.chats.create(
+            model=PRIMARY_MODEL,
+            config=types.GenerateContentConfig(
+                system_instruction=system_instruction,
+                temperature=0.7,
+                top_p=0.9,
+            ),
+            history=build_chat_history(messages or []),
+        )
+    except Exception as e:
+        _log_failure("Creating the chat session", e)
+        return None
 
 # --- Structured AI Output & Analytics Extraction ---
 
@@ -454,13 +473,7 @@ def generate_weekly_digest(entries: List[Dict[str, Any]]) -> str:
         # Create a textual representation of the past week's entries
         entries_summary = []
         for i, entry in enumerate(entries):
-            from datetime import datetime as dt
-            created_val = entry.get("created_at")
-            if isinstance(created_val, dt):
-                date_str = created_val.strftime("%Y-%m-%d")
-            else:
-                date_str = str(created_val)[:10]
-
+            date_str = str(entry.get("created_at"))[:10]
             entries_summary.append(
                 f"Entry #{i+1} ({date_str}):\n"
                 f"- Summary: {entry.get('summary', 'N/A')}\n"

@@ -155,7 +155,7 @@ Google sign-in settings go in `.streamlit/secrets.toml`. Copy `.streamlit/secret
 ### 4. Run the application
 
 ```bash
-streamlit run app.py
+streamlit run main.py
 ```
 
 Open `http://localhost:8501` in a browser. The application first initializes Firebase Admin and stops with a connection message if a Firestore client cannot be created. After sign-in, the journal and analytics views become available.
@@ -165,7 +165,7 @@ Open `http://localhost:8501` in a browser. The application first initializes Fir
 The `Dockerfile` uses `python:3.11-slim`, installs the packages in `requirements.txt`, copies the project into `/app`, exposes port `8080`, and starts Streamlit with:
 
 ```text
-streamlit run app.py --server.port=8080 --server.address=0.0.0.0 --server.enableCORS=false
+streamlit run main.py --server.port=8080 --server.address=0.0.0.0 --server.enableCORS=false
 ```
 
 It sets `PORT=8080` and defines a container health check against Streamlit’s `/_stcore/health` endpoint. Build the image with Docker and deploy that image to a Cloud Run service configured to send traffic to port 8080.
