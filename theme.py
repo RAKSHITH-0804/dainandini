@@ -240,15 +240,20 @@ body .st-key-theme_grid button[data-testid="stBaseButton-primary"] { background:
 
 /* ---------- Sidebar ---------- */
 body [data-testid="stSidebar"] { background: var(--dn-sidebar); color: #fff8ec; border: 0; }
-body [data-testid="stSidebarHeader"] { height: 0; padding: 0; margin: 0; position: absolute; top: 20px; right: 8px; z-index: 2; }
+/* The close button has its own space to the right of the name, level with it and always visible */
+body [data-testid="stSidebarHeader"] { position: absolute; top: 24px; right: 10px; z-index: 2; width: 36px; height: 36px; min-height: 0; margin: 0; padding: 0; }
+[data-testid="stSidebarHeader"] [data-testid="stLogoSpacer"] { display: none; }
+body [data-testid="stSidebarCollapseButton"] { display: block; visibility: visible; opacity: 1; width: 36px; height: 36px; margin: 0; }
+body [data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] button[data-testid^="stBaseButton-"] { display: grid; place-items: center; width: 36px; height: 36px; min-height: 0; margin: 0; padding: 0; border-radius: 10px; background: transparent; }
+body [data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] button[data-testid^="stBaseButton-"]:hover { background: #ffffff1c; }
 body [data-testid="stSidebarHeader"] button, body [data-testid="stSidebarHeader"] button * { color: #fff8ec; }
 body [data-testid="stSidebarContent"] { display: flex; flex-direction: column; }
 body [data-testid="stSidebarUserContent"] { flex: 1; display: flex; flex-direction: column; padding: 22px 15px 0; width: 100%; box-sizing: border-box; }
 body [data-testid="stSidebarContent"] { padding: 0; overflow-x: hidden; }
 [data-testid="stSidebarUserContent"] > div, [data-testid="stSidebarUserContent"] > div > [data-testid="stVerticalBlock"] { flex: 1; display: flex; flex-direction: column; }
 [data-testid="stSidebar"] [data-testid="stVerticalBlock"] { gap: 2px; }
-.dn-brand { display: flex; align-items: center; gap: 10px; margin: 0 0 26px 4px; color: #fff8ec; font: bold 28px Georgia, 'Noto Serif', serif; letter-spacing: -1.3px; }
-.dn-brand svg { width: 42px; height: 41px; flex: none; }
+.dn-brand { display: flex; align-items: center; gap: 8px; height: 40px; margin: 0 38px 26px 2px; color: #fff8ec; font: bold 25px Georgia, 'Noto Serif', serif; letter-spacing: -1.1px; }
+.dn-brand svg { width: 37px; height: 36px; flex: none; }
 body [data-testid="stSidebar"] button[data-testid^="stBaseButton-"] { color: #fff8ec; border: 0; background: transparent; justify-content: flex-start; min-height: 44px; padding: 8px 13px; }
 [data-testid="stSidebar"] button[data-testid^="stBaseButton-"] > div, [data-testid="stSidebar"] button[data-testid^="stBaseButton-"] > div > div { justify-content: flex-start; min-width: 0; max-width: 100%; }
 body [data-testid="stSidebar"] button[data-testid^="stBaseButton-"]:hover,
@@ -278,6 +283,8 @@ body .stApp:has([data-testid="stExpandSidebarButton"]) .st-key-topbar { padding-
    Streamlit's 60px header. Their number varies, so the top bar moves below them. */
 body .stApp:has([data-testid="stToolbarActionButton"], [data-testid="stMainMenu"]) [data-testid="stLayoutWrapper"]:has(> .st-key-topbar) { padding-top: 54px; }
 body .stApp:has([data-testid="stToolbarActionButton"], [data-testid="stMainMenu"]) .st-key-topbar { padding-top: 6px; padding-left: 0; }
+/* Without such buttons, the sidebar's open button shares the line with the title */
+body .stApp:not(:has([data-testid="stToolbarActionButton"], [data-testid="stMainMenu"])) [data-testid="stExpandSidebarButton"] { transform: translateY(7px); }
 .st-key-topbar > * { flex: none; }
 .st-key-topbar > :has(> .st-key-topbar_title) { flex: 1; min-width: 0; }
 body .st-key-topbar_title [data-testid="stText"], body .st-key-topbar_title [data-testid="stText"] * { font: 20px Georgia, 'Noto Serif', serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

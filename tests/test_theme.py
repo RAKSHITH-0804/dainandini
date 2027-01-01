@@ -96,3 +96,14 @@ def test_top_bar_stays_clear_of_the_hosts_toolbar():
     for rule in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
         if re.search(r"display: none|visibility: hidden", rule[1]):
             assert not re.search(r'"(stHeader|stToolbar|stToolbarActions|stToolbarActionButton|stMainMenu)"', rule[0])
+
+
+def test_sidebar_button_has_its_own_space():
+    """The close button is 36px wide, 10px from the edge; the name must end before it."""
+    css = theme.BASE_CSS
+    header = re.search(r'stSidebarHeader"\] \{ position: absolute;([^}]*)\}', css)[1]
+    assert "right: 10px" in header and "width: 36px" in header
+    brand_margin = re.search(r"\.dn-brand \{[^}]*margin: 0 (\d+)px", css)[1]
+    sidebar_padding = re.search(r'stSidebarUserContent"\] \{[^}]*padding: 22px (\d+)px', css)[1]
+    assert int(brand_margin) + int(sidebar_padding) >= 10 + 36
+    assert re.search(r'stSidebarCollapseButton"\] \{[^}]*visibility: visible', css)
