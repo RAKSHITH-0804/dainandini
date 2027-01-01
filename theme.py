@@ -5,7 +5,7 @@ edit THEMES; the CSS below only uses the variables defined there.
 """
 import streamlit as st
 
-from brand import data_uri, logo_svg
+from brand import data_uri, image_uri, logo_svg
 
 DEFAULT_THEME = "ink"
 THEME_COOKIE = "dainandini_theme"
@@ -128,7 +128,7 @@ def apply_theme(login_page: bool = False):
     colors = theme_colors()
     variables = "\n".join(f"--dn-{name}: {value};" for name, value in colors.items() if name not in ("name", "dark"))
     scheme = "dark" if colors["dark"] else "light"
-    page_css = LOGIN_CSS if login_page else ""
+    page_css = LOGIN_CSS + _google_button_css() if login_page else ""
     st.html(f"<style>:root {{\ncolor-scheme: {scheme};\n{variables}\n}}\n{BASE_CSS}\n{_swatch_css()}\n{page_css}</style>")
 
 
@@ -147,10 +147,19 @@ BASE_CSS = """
 /* Streamlit pulls the next element up after Markdown; our own blocks don't need that */
 [data-testid="stMarkdownContainer"]:has(> [class^="dn-"]) { margin-bottom: 0; }
 
-/* Streamlit's own text colour comes from the light base theme, so set ours everywhere */
-[data-testid="stMain"], [data-testid="stBottom"], [data-testid="stDialog"], [data-testid="stChatMessage"],
-[data-testid="stExpander"] summary, [data-testid="stWidgetLabel"], [data-testid="stText"] { color: var(--dn-text); }
-[data-testid="stMarkdownContainer"], [data-testid="stMarkdownContainer"] :is(p, li, h1, h2, h3, h4, strong, em) { color: inherit; }
+/* Streamlit's own text colour comes from the light base theme, so let ours through everywhere */
+body [data-testid="stElementContainer"], body [data-testid="stLayoutWrapper"], body [data-testid="stVerticalBlock"],
+body [data-testid="stMarkdownContainer"], body [data-testid="stMarkdownContainer"] :is(p, li, ul, ol, h1, h2, h3, h4, strong, em),
+body [data-testid="stDialog"] [role="dialog"] *, body [data-testid="stChatMessage"], body [data-testid="stWidgetLabel"],
+body [data-testid="stText"], body [data-testid="stExpander"] summary { color: inherit; }
+body [data-testid="stMain"], body [data-testid="stBottom"], body [data-testid="stDialog"] { color: var(--dn-text); }
+body [data-testid="stDialog"] { background: #101f1a66; }
+
+/* Messages such as "Sign-in didn't finish" */
+body [data-testid="stAlertContainer"] {
+    background: var(--dn-surface-high); border: 1px solid var(--dn-gold); color: var(--dn-text); border-radius: 12px;
+}
+body [data-testid="stAlertContainer"] * { color: var(--dn-text); }
 
 /* ---------- Buttons ---------- */
 body [data-testid="stBaseButton-secondary"],
@@ -198,7 +207,7 @@ body [data-testid="stBaseButton-secondary"]:hover,
 }
 
 /* ---------- Theme picker ---------- */
-.st-key-theme_cookie { display: none; }
+[data-testid="stLayoutWrapper"]:has(> .st-key-theme_cookie) { display: none; }
 .st-key-theme_grid button { flex-direction: column; gap: 8px; height: auto; padding: 9px; background: none; color: var(--dn-text); border: 1px solid var(--dn-border); }
 .st-key-theme_grid button[data-testid="stBaseButton-primary"] { background: var(--dn-surface-high); outline: 2px solid var(--dn-primary-text); }
 .st-key-theme_grid button::before {
@@ -301,24 +310,86 @@ body [data-testid="stBaseButton-secondary"]:hover,
 """
 
 LOGIN_CSS = """
-[data-testid="stHeader"] { display: none; }
-[data-testid="stMainBlockContainer"] { max-width: 960px; padding: 1.5rem 1.25rem; }
-.dn-login { margin: 0 auto; max-width: 640px; text-align: center; }
-.dn-login-brand { font-family: Georgia, 'Noto Serif', serif; font-size: 2rem; font-weight: 700; }
-.dn-login-title { font-family: Georgia, 'Noto Serif', serif; font-size: 1.75rem; font-weight: 700; line-height: 1.2; margin: 14px 0 8px; }
-.dn-login-title span { color: var(--dn-primary-text); }
-.st-key-login_card {
-    background: var(--dn-surface); border: 1px solid var(--dn-border); border-radius: 16px;
-    margin: 0 auto; max-width: 400px; padding: 18px 20px;
+[data-testid="stHeader"], [data-testid="stSidebar"] { display: none; }
+body [data-testid="stMainBlockContainer"] {
+    display: flex; flex-direction: column; min-height: 100dvh; max-width: none; margin-left: 47%; width: 53%; padding: 25px 36px;
 }
-.dn-login-card { text-align: center; }
-.dn-login-card svg { height: 24px; width: 24px; }
-.dn-login-card div:first-of-type { font-weight: 600; }
-.dn-features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-.dn-feature { background: var(--dn-surface); border: 1px solid var(--dn-border); border-radius: 12px; padding: 14px; }
-.dn-feature b { display: block; margin: 4px 0; }
-@media (max-width: 760px) {
-    .dn-features { grid-template-columns: 1fr; }
-    .dn-login-title { font-size: 1.4rem; }
+[data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] { flex: 1; }
+body .st-key-login_theme_btn { align-self: flex-end; width: auto; }
+[data-testid="stLayoutWrapper"]:has(> .st-key-login_card) { flex: 1; justify-content: center; }
+body .st-key-login_card { max-width: 398px; margin: 0 auto; width: 100%; }
+body .st-key-privacy_btn { align-self: center; width: auto; }
+.st-key-privacy_btn button p { color: var(--dn-text-muted); text-decoration: underline; text-underline-offset: 4px; }
+
+/* Cover */
+.st-key-cover {
+    position: fixed; inset: 0 53% 0 0; width: 47%; z-index: 2; background: var(--dn-sidebar); color: #fff6e2;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(22px, 4vh, 55px);
 }
+.st-key-cover::before {
+    content: ""; position: absolute; inset: 23px; border: 1px solid #ebcf904f; outline: 1px solid #ebcf9030;
+    outline-offset: 5px; pointer-events: none;
+}
+.st-key-cover > * { width: auto; flex: none; }
+.dn-cover-brand { display: flex; align-items: center; gap: 10px; color: #fff6e2; font: 36px Georgia, 'Noto Serif', serif; letter-spacing: -1.2px; }
+.dn-cover-brand svg { width: 42px; height: 42px; flex: none; }
+.dn-cover-title { color: #fff6e2; font: clamp(35px, 4.1vw, 65px)/1.08 Georgia, 'Noto Serif', serif; letter-spacing: -1.5px; text-align: center; }
+.dn-cover-title em { color: #f0cf93; }
+.st-key-cover [data-testid="stImage"] { position: relative; width: min(31vw, 36vh, 345px); }
+.st-key-cover [data-testid="stImage"] img {
+    width: 100%; aspect-ratio: 1 / 1.1; object-fit: cover; object-position: 80% center;
+    border-radius: 50% 50% 5px 5px / 46% 46% 5px 5px; outline: 1px solid #ebcf90; outline-offset: 7px;
+}
+.st-key-cover [data-testid="stImage"]::before, .st-key-cover [data-testid="stImage"]::after {
+    content: "✧"; color: #f3d396; position: absolute; font-size: 32px; top: 15%; left: -16%; z-index: 1;
+}
+.st-key-cover [data-testid="stImage"]::after { top: 70%; left: auto; right: -20%; font-size: 41px; }
+.st-key-cover [data-testid="stElementToolbar"] { display: none; }
+
+/* Sign-in */
+.dn-login h1 { color: var(--dn-text); font: clamp(34px, 3.5vw, 49px)/1.15 Georgia, 'Noto Serif', serif; letter-spacing: -1.65px; margin: 18px 0; padding: 0; }
+body .dn-login p { color: var(--dn-text-muted); font-size: 17px; line-height: 1.7; margin: 0 0 12px; }
+.dn-login-stamp {
+    display: flex; align-items: center; gap: 13px; color: var(--dn-text-muted); font-size: 12px; font-weight: 600;
+    letter-spacing: 2px; text-transform: uppercase;
+}
+.dn-login-stamp::after { content: ""; width: 44px; height: 1px; background: var(--dn-gold); }
+
+@media (max-width: 810px) {
+    body [data-testid="stMainBlockContainer"] { margin-left: 0; width: 100%; padding: 0 22px 16px; }
+    .st-key-cover {
+        position: relative; inset: auto; width: calc(100% + 44px); max-width: none; margin: 0 -22px; height: clamp(175px, 27dvh, 260px);
+        align-items: flex-start; gap: 14px; padding: 22px 5%;
+    }
+    .st-key-cover::before { display: none; }
+    .dn-cover-brand { font-size: 23px; }
+    .dn-cover-brand svg { width: 31px; height: 31px; }
+    .dn-cover-title { font-size: clamp(25px, 6vw, 40px); text-align: left; }
+    .st-key-cover > :has([data-testid="stImage"]) { position: absolute; right: 7%; top: 50%; transform: translateY(-50%); }
+    .st-key-cover [data-testid="stImage"] { width: min(28vw, 17dvh); }
+    .st-key-cover [data-testid="stImage"]::before, .st-key-cover [data-testid="stImage"]::after { display: none; }
+    .st-key-cover [data-testid="stImage"] img { outline-offset: 4px; }
+    [data-testid="stLayoutWrapper"]:has(> .st-key-login_card) { justify-content: flex-start; }
+    .dn-login-stamp { display: none; }
+    .dn-login h1 { font-size: 35px; margin: 4px 0 10px; }
+    body .dn-login p { font-size: 16px; }
+}
+"""
+
+
+def _google_button_css() -> str:
+    """Google's own button colours and "G": https://developers.google.com/identity/branding-guidelines"""
+    if theme_colors()["dark"]:
+        fill, stroke, text, logo = "#131314", "#8e918f", "#e3e3e3", "google-g-dark.png"
+    else:
+        fill, stroke, text, logo = "#ffffff", "#747775", "#1f1f1f", "google-g-light.png"
+    return f"""
+body .st-key-google_signin_btn button, body .st-key-google_signin_btn button:hover {{
+    background: {fill}; border: 1px solid {stroke}; color: {text}; border-radius: 13px; min-height: 53px; gap: 10px;
+}}
+body .st-key-google_signin_btn button p {{ color: {text}; font: 500 16px/20px 'Google Sans', Roboto, 'Segoe UI', Arial, sans-serif; }}
+.st-key-google_signin_btn button > div {{ flex: 0 1 auto; width: auto; }}
+.st-key-google_signin_btn button::before {{
+    content: ""; width: 24px; height: 24px; flex: none; background: url("{image_uri(logo)}") center / contain no-repeat;
+}}
 """
