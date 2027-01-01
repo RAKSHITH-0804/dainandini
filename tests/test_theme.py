@@ -88,9 +88,9 @@ def test_mood_faces():
 def test_top_bar_stays_clear_of_the_hosts_toolbar():
     """Streamlit Community Cloud adds buttons to the header, which lies over the app's top bar."""
     css = theme.BASE_CSS + theme.LOGIN_CSS
-    hosted = '.stApp:has([data-testid="stToolbarActionButton"], [data-testid="stMainMenu"])'
-    for moved in ('[data-testid="stLayoutWrapper"]:has(> .st-key-topbar)', '[data-testid="stMainBlockContainer"]'):
-        assert re.search(re.escape(f"{hosted} {moved}") + r" \{ padding-top: \d+px; \}", css)
+    assert css.count(".st-key-topbar { padding-right:") == 3  # visitor, owner, owner with a menu
+    phone = css[css.index("No room beside them"):]
+    assert re.search(r':has\(> \.st-key-topbar\) \{ padding-top: 40px; \}', phone)
     assert re.search(r'stHeader"\], body \[data-testid="stToolbar"\] \{ pointer-events: none; \}', css)
     # The toolbar itself must never be hidden
     for rule in re.findall(r"([^{}]+)\{([^{}]*)\}", css):

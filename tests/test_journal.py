@@ -240,3 +240,12 @@ def test_history_groups():
 ])
 def test_chosen_mood_wins_over_the_ai_score(entry, mood):
     assert entries.entry_mood(entry) == mood
+
+
+def test_composer_is_large_only_on_the_empty_page(app):
+    """A fixed height gives the large layout. "content" is one line that grows."""
+    import streamlit as st
+    with patch.object(st, "chat_input", wraps=st.chat_input) as composer:
+        write(app)
+    heights = [(call.args[0], call.kwargs["height"]) for call in composer.call_args_list]
+    assert set(heights) == {("Tell me about your day…", 90), ("Write a reply…", "content")}

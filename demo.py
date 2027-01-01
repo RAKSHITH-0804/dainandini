@@ -10,6 +10,7 @@ import streamlit as st
 
 USER = {"id": "demo", "name": "Asha", "email": "Made-up person for the demo"}
 BANNER = "Demo: made-up entries and sample replies. You can look around, but not write or save."
+NOTE = "Demo: sample replies, writing is off. Not medical advice."
 SAMPLE = '<span class="dn-sample">Sample</span>'
 
 ABOUT = """
@@ -126,4 +127,9 @@ def entry_for_chip(index: int, today: date) -> Dict[str, Any]:
 
 
 def banner():
+    """Shown on top of every screen except a conversation, which has `note()` at the bottom."""
     st.markdown(f'<div class="dn-demo" role="note">{BANNER}</div>', unsafe_allow_html=True)
+
+
+def note():
+    st.markdown(f'<div class="dn-demo-note" role="note">{NOTE}</div>', unsafe_allow_html=True)

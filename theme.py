@@ -276,15 +276,23 @@ body [data-testid="stSidebar"] .st-key-account button::before {
 }
 
 /* ---------- Top bar ---------- */
-[data-testid="stLayoutWrapper"]:has(> .st-key-topbar) { position: sticky; top: 0; z-index: 5; background: var(--dn-page); }
-body .st-key-topbar { flex-wrap: nowrap; gap: 6px; padding: 16px 0 14px; border-bottom: 1px solid var(--dn-border); box-shadow: 0 3px 0 -1px var(--dn-page), 0 3px 0 0 var(--dn-border); }
+[data-testid="stLayoutWrapper"]:has(> .st-key-topbar) { position: sticky; top: 0; z-index: 5; padding-bottom: 4px; background: var(--dn-page); box-shadow: 0 -8px 0 var(--dn-page); }
+body .st-key-topbar { flex-wrap: nowrap; gap: 6px; min-height: 56px; box-sizing: border-box; padding: 0; border-bottom: 1px solid var(--dn-border); box-shadow: 0 3px 0 -1px var(--dn-page), 0 3px 0 0 var(--dn-border); }
+body .st-key-topbar button[data-testid^="stBaseButton-"] { min-height: 38px; padding-top: 4px; padding-bottom: 4px; }
 body .stApp:has([data-testid="stExpandSidebarButton"]) .st-key-topbar { padding-left: 36px; }
-/* Hosts such as Streamlit Community Cloud put their own buttons (Share, Fork, GitHub) in
-   Streamlit's 60px header. Their number varies, so the top bar moves below them. */
-body .stApp:has([data-testid="stToolbarActionButton"], [data-testid="stMainMenu"]) [data-testid="stLayoutWrapper"]:has(> .st-key-topbar) { padding-top: 54px; }
-body .stApp:has([data-testid="stToolbarActionButton"], [data-testid="stMainMenu"]) .st-key-topbar { padding-top: 6px; padding-left: 0; }
-/* Without such buttons, the sidebar's open button shares the line with the title */
-body .stApp:not(:has([data-testid="stToolbarActionButton"], [data-testid="stMainMenu"])) [data-testid="stExpandSidebarButton"] { transform: translateY(7px); }
+/* Streamlit's header shares the row with the top bar */
+body [data-testid="stHeader"], body [data-testid="stToolbar"] { height: 56px; min-height: 0; }
+/* Hosts such as Streamlit Community Cloud put their own buttons in that header: Fork and GitHub
+   for visitors, and Share, star and edit too for the owner. Leave room for them on the right. */
+body .stApp:has([data-testid="stToolbarActionButton"], [data-testid="stMainMenu"]) .st-key-topbar { padding-right: 92px; }
+body .stApp:has([data-testid="stToolbarActionButton"]:nth-child(3)) .st-key-topbar { padding-right: 200px; }
+body .stApp:has([data-testid="stToolbarActionButton"]:nth-child(5), [data-testid="stToolbarActionButton"]:nth-child(3) ~ [data-testid="stMainMenu"]) .st-key-topbar { padding-right: 250px; }
+@media (max-width: 1000px) {
+    /* No room beside them: two slim rows */
+    body .stApp:has([data-testid="stToolbarActionButton"], [data-testid="stMainMenu"]) :is([data-testid="stHeader"], [data-testid="stToolbar"]) { height: 42px; }
+    body .stApp:has([data-testid="stToolbarActionButton"], [data-testid="stMainMenu"]) [data-testid="stLayoutWrapper"]:has(> .st-key-topbar) { padding-top: 40px; }
+    body .stApp:has([data-testid="stToolbarActionButton"], [data-testid="stMainMenu"]) .st-key-topbar.st-key-topbar { min-height: 44px; padding-left: 0; padding-right: 0; }
+}
 .st-key-topbar > * { flex: none; }
 .st-key-topbar > :has(> .st-key-topbar_title) { flex: 1; min-width: 0; }
 body .st-key-topbar_title [data-testid="stText"], body .st-key-topbar_title [data-testid="stText"] * { font: 20px Georgia, 'Noto Serif', serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -292,6 +300,9 @@ body .st-key-topbar_title [data-testid="stText"], body .st-key-topbar_title [dat
 
 /* ---------- Public demo ---------- */
 .dn-demo { background: var(--dn-surface-high); border-radius: 10px; color: var(--dn-text); font-size: 14px; padding: 7px 14px; text-align: center; }
+/* In a demo conversation this note stands where the message box would be */
+[data-testid="stElementContainer"]:has(.dn-demo-note) { position: sticky; bottom: 0; margin-top: auto; background: var(--dn-page); z-index: 2; }
+.dn-demo-note { border-top: 1px solid var(--dn-border); color: var(--dn-text-muted); font-size: 13px; line-height: 18px; padding: 8px 0; text-align: center; }
 .dn-sample { display: inline-block; border: 1px solid var(--dn-gold); border-radius: 999px; color: var(--dn-text); font: 600 12px 'Segoe UI', system-ui, Roboto, Arial, sans-serif; padding: 2px 9px; }
 body .stApp textarea:disabled, body .stApp textarea:disabled::placeholder { -webkit-text-fill-color: var(--dn-text-muted); opacity: 1; cursor: not-allowed; }
 body [data-testid="stPills"] button { background: var(--dn-surface); border: 1px solid var(--dn-border); color: var(--dn-text); }
@@ -299,13 +310,19 @@ body [data-testid="stPills"] button:is([aria-checked="true"], [kind="pillsActive
 
 /* ---------- Composer ---------- */
 body [data-testid="stChatInput"] > div {
-    background: var(--dn-surface); border: 1px solid var(--dn-border); border-radius: 18px; padding: 16px 18px 12px;
-    box-shadow: 0 4px 0 -2px var(--dn-surface), 0 5px 0 -2px var(--dn-border), 0 12px 35px #3024190a;
+    background: var(--dn-surface); border: 1px solid var(--dn-border); border-radius: 18px; padding: 8px 10px;
+    box-shadow: 0 6px 24px #3024190a;
 }
 body [data-testid="stChatInput"] { background: transparent; border: 0; }
 body [data-testid="stChatInput"] > div:focus-within { border-color: var(--dn-gold); }
-body [data-testid="stChatInput"] textarea {
-    color: var(--dn-text); caret-color: var(--dn-text); font: 19px/31px Georgia, 'Noto Serif', serif; padding: 0 4px;
+/* One line that grows to five */
+body [data-testid="stChatInput"] textarea { color: var(--dn-text); caret-color: var(--dn-text); font: 17px/24px Georgia, 'Noto Serif', serif; padding: 0 4px; background: transparent; max-height: 120px; }
+/* The empty page has a larger one, ruled like paper */
+body .st-key-welcome [data-testid="stChatInput"] > div {
+    padding: 16px 18px 12px; box-shadow: 0 4px 0 -2px var(--dn-surface), 0 5px 0 -2px var(--dn-border), 0 12px 35px #3024190a;
+}
+body .st-key-welcome [data-testid="stChatInput"] textarea {
+    font-size: 19px; line-height: 31px; max-height: none;
     background: repeating-linear-gradient(transparent 0 30px, var(--dn-border) 30px 31px) local;
 }
 body [data-testid="stChatInput"] textarea::placeholder { color: var(--dn-text-muted); font-style: italic; }
@@ -338,8 +355,9 @@ body .st-key-chips button p { font-size: 14px; }
 .dn-footer { color: var(--dn-text-muted); font-size: 13px; text-align: center; }
 
 /* ---------- Conversation ---------- */
-body .st-key-thread { max-width: 780px; margin: 0 auto; width: 100%; padding: 20px 0; }
+body .st-key-thread { max-width: 780px; margin: 0 auto; width: 100%; padding: 12px 0; }
 body [data-testid="stChatMessage"] { background: transparent; padding: 6px 0; gap: 14px; }
+body [data-testid="stChatMessage"] [data-testid="stVerticalBlock"] { gap: 6px; }
 body [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] p { font: 19px/1.65 Georgia, 'Noto Serif', serif; }
 body [data-testid="stChatMessage"] img:not([data-testid="stImage"] img) { background: transparent; border-radius: 0; }
 body [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
@@ -349,8 +367,8 @@ body [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) 
 body [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stMarkdownContainer"] p { font: 17px/1.7 'Segoe UI', system-ui, Roboto, Arial, sans-serif; }
 [data-testid="stChatMessageAvatarUser"] { display: none; }
 body [data-testid="stBottom"], body [data-testid="stBottom"] > div { background: var(--dn-page); }
-body [data-testid="stBottomBlockContainer"] { max-width: 836px; margin: 0 auto; padding: 8px 28px 12px; }
-body [data-testid="stBottomBlockContainer"]::after { content: "For reflection only, not medical advice."; display: block; margin-top: 12px; color: var(--dn-text-muted); font-size: 13px; text-align: center; }
+body [data-testid="stBottomBlockContainer"] { max-width: 836px; margin: 0 auto; padding: 6px 28px 8px; }
+body [data-testid="stBottomBlockContainer"]::after { content: "For reflection only, not medical advice."; display: block; margin-top: 5px; color: var(--dn-text-muted); font-size: 12px; line-height: 16px; text-align: center; }
 
 /* ---------- Pages ---------- */
 body .st-key-page { max-width: 1000px; margin: 0 auto; width: 100%; padding: 18px 0 30px; gap: 20px; }
@@ -430,8 +448,9 @@ body .st-key-moods button p { font-size: 13px; }
     body .st-key-calendar_card { padding: 14px 8px; }
     body .st-key-calendar_grid, body .st-key-calendar_grid [data-testid="stHorizontalBlock"], .dn-weekdays { gap: 3px; }
     body [class*="st-key-entry_list_"] { padding: 0 14px; }
-    body [data-testid="stBottomBlockContainer"] { padding: 8px 13px 10px; }
-    body [data-testid="stChatInput"] > div { padding: 12px; }
+    body [data-testid="stBottomBlockContainer"] { padding: 6px 13px 8px; }
+    body .st-key-welcome [data-testid="stChatInput"] > div { padding: 12px; }
+    .dn-demo-note { font-size: 12px; text-align: left; white-space: nowrap; }
 }
 """
 
