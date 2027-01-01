@@ -44,7 +44,7 @@ def test_text_is_readable(slug):
         for text in ("text", "text-muted", "primary-text", "danger"):
             assert contrast(colors[text], colors[surface]) >= 4.5, (text, surface)
     assert contrast(colors["on-primary"], colors["primary"]) >= 4.5
-    assert contrast(theme.SIDEBAR_TEXT, colors["sidebar"]) >= 7
+    assert contrast("#fff8ec", colors["sidebar"]) >= 7
 
 
 def test_choosing_a_theme_sticks_and_css_is_injected_once(app):

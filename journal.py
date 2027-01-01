@@ -84,7 +84,13 @@ def _thread():
             st.rerun()
         if state.chat_error:
             st.warning(f"{state.chat_error} Your message is still here.")
-            if st.button("Try again", key="chat_retry_btn", icon=":material/refresh:"):
+            with st.container(horizontal=True):
+                retry = st.button("Try again", key="chat_retry_btn", icon=":material/refresh:")
+                without_files = conversation.has_unanswered_files() and st.button(
+                    "Send without attachments", key="chat_drop_files_btn", type="tertiary")
+            if without_files:
+                conversation.drop_unanswered_files()
+            if retry or without_files:
                 state.awaiting_reply = True
                 state.chat_error = None
                 st.rerun()

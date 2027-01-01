@@ -85,8 +85,17 @@ def test_upload_limit_fits_cloud_run():
     assert settings["server"]["maxUploadSize"] < 32
 
 
-def file(name, size=1, mime="image/png"):
-    return SimpleNamespace(name=name, size=size, type=mime, getvalue=lambda: b"x")
+def png():
+    buffer = io.BytesIO()
+    Image.new("RGB", (4, 4), "red").save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+PNG = png()
+
+
+def file(name, size=1, mime="image/png", data=PNG):
+    return SimpleNamespace(name=name, size=size, type=mime, getvalue=lambda: data)
 
 
 @pytest.mark.parametrize("files, problem", [
@@ -95,6 +104,7 @@ def file(name, size=1, mime="image/png"):
     ([file("a.mp3")] * 11, "at most 10"),
     ([file("a.png")] * 10 + [file("a.mp3")] * 10, ""),
     ([file("a.png", 16 * 1024 * 1024)] * 4, "60MB"),
+    ([file("a.png"), file("bad.heic", data=b"x")], "bad.heic"),
 ])
 def test_attachment_limits(files, problem):
     found = conversation.attachment_problem(files)
@@ -120,13 +130,13 @@ def test_attachments_are_sent_to_gemini_but_never_stored(state):
     assert state.chat_history[0]["content"] == "Shared 1 photo and 2 voice notes."
     with patch.object(gs, "create_chat_session"), patch.object(gs, "send_chat_message", return_value="ok") as send:
         conversation.write_reply()
-    assert send.call_args.kwargs["image_files"] == [(b"x", "image/png")]
-    assert send.call_args.kwargs["audio_files"] == [(b"x", "audio/mp4"), (b"x", "audio/wav")]
+    assert send.call_args.kwargs["image_files"] == [(PNG, "image/png")]
+    assert send.call_args.kwargs["audio_files"] == [(PNG, "audio/mp4"), (PNG, "audio/wav")]
 
     with patch.object(gs, "analyze_reflection", side_effect=gs.AIServiceError("down")) as analyze, \
          patch.object(firestore_service, "create_journal_entry", return_value="n1") as create:
         conversation.save("u1", "T", "", date(2026, 9, 6), None)
-    assert analyze.call_args.kwargs["image_files"] == [(b"x", "image/png")]
+    assert analyze.call_args.kwargs["image_files"] == [(PNG, "image/png")]
     doc = create.call_args.args[1]
     assert doc["has_audio"] and doc["has_image"]
     assert all(set(m) == {"role", "content"} for m in doc["chat_transcript"])
@@ -184,3 +194,12 @@ def test_digest_tells_gemini_whose_mood_it_is():
     prompt = client.models.generate_content.call_args.kwargs["contents"]
     assert "Low, 2 of 5 (chosen by the user)" in prompt
     assert "Great, 5 of 5 (estimated by AI)" in prompt and "Mood: not known" in prompt
+
+
+def test_a_message_can_be_sent_again_without_its_attachments(state):
+    conversation.add_message("look", [file("a.png")])
+    with patch.object(gs, "create_chat_session"), patch.object(gs, "send_chat_message", side_effect=gs.AIServiceError("no")):
+        conversation.write_reply()
+    assert state.chat_error == "no" and conversation.has_unanswered_files()
+    conversation.drop_unanswered_files()
+    assert state.chat_history == [{"role": "user", "content": "look"}]

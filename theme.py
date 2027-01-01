@@ -56,7 +56,6 @@ THEMES = {
         "petal": "#ff7a33", "danger": "#ff9d8f",
     },
 }
-SIDEBAR_TEXT = "#fff8ec"
 
 _browser = st.components.v2.component(
     "dainandini_browser",
@@ -297,7 +296,8 @@ body [data-testid="stChatInputFileUploadButton"], body [data-testid="stChatInput
 body :is([data-testid="stChatInputFileUploadButton"] button, [data-testid="stChatInputMicButton"]):hover { background: var(--dn-surface-high); color: var(--dn-text); }
 body [data-testid="stChatInputSubmitButton"] { width: 39px; height: 39px; border-radius: 50%; background: var(--dn-primary); color: var(--dn-on-primary); }
 body [data-testid="stChatInputSubmitButton"]:disabled { background: var(--dn-primary); color: var(--dn-on-primary); opacity: 0.6; }
-body [data-testid="stChatInputFile"] { background: var(--dn-surface-high); color: var(--dn-text); }
+body [data-testid="stFileChip"] { background: var(--dn-surface-high); }
+body [data-testid="stFileChip"] * { color: var(--dn-text); }
 
 /* ---------- Empty journal ---------- */
 [data-testid="stLayoutWrapper"]:has(> .st-key-welcome) { flex: 1; justify-content: center; }

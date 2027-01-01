@@ -1,4 +1,5 @@
 """Security checks: crisis text, safe HTML, friendly errors, no invented analysis."""
+import tomllib
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -6,8 +7,8 @@ import pytest
 
 import auth
 import gemini_service as gs
-from conftest import XSS
-from ui_safety import safe_image_url, safe_multiline, safe_text
+from conftest import ROOT, XSS
+from ui_safety import safe_multiline, safe_text
 
 SECRET = "SECRET-INTERNAL-DETAIL"
 HISTORY = [{"role": "user", "content": "hello"}]
@@ -35,10 +36,6 @@ def test_perspective_and_digest_send_crisis_instruction(call):
 def test_safe_helpers():
     assert "<" not in safe_text(XSS) and "<" not in safe_multiline(XSS)
     assert safe_multiline("a\n\nb") == "a<br><br>b"
-    assert safe_image_url("https://x.com/a.png") == "https://x.com/a.png"
-    assert '"' not in safe_image_url('https://x.com/a" onerror="alert(1)')
-    for bad in ("javascript:alert(1)", "http://x.com/a", "data:text/html,x", "", None):
-        assert safe_image_url(bad) == ""
 
 
 @pytest.mark.parametrize("call", [
@@ -103,7 +100,7 @@ def test_app_escapes_user_values(app):
 
 
 def test_account_letter_is_safe_in_css(app):
-    app.at.session_state["user"] = {"id": "u1", "email": "a@b.com", "name": '"}</style><b>', "picture": ""}
+    app.at.session_state["user"] = {"id": "u1", "email": "a@b.com", "name": '"}</style><b>'}
     app.at.run()
     styles = [h.proto.body for h in app.at.get("html") if "st-key-account button::before" in h.proto.body]
     assert any('content: "S"' in body for body in styles)
@@ -164,7 +161,7 @@ def test_google_user_keeps_the_same_firestore_id():
     fake = FakeStreamlit({"is_logged_in": True, "sub": "12345", "email": "A@B.com", "name": "A"})
     with patch.object(auth, "st", fake):
         assert auth.sync_google_user()
-    assert fake.session_state["user"] == {"id": "12345", "email": "a@b.com", "name": "A", "picture": ""}
+    assert fake.session_state["user"] == {"id": "12345", "email": "a@b.com", "name": "A"}
 
 
 @pytest.mark.parametrize("user", [{}, {"is_logged_in": False}, {"is_logged_in": True, "email": "a@b.com"}])
@@ -209,3 +206,8 @@ def test_login_page_is_honest_and_has_one_way_in(app):
     assert "demo" not in page.lower() and "stay in this browser" not in page
     app.at.button(key="privacy_btn").click().run()
     assert any("not end-to-end encrypted" in m.value for m in app.at.markdown)
+
+
+def test_unexpected_errors_show_no_details():
+    settings = tomllib.loads((ROOT / ".streamlit" / "config.toml").read_text(encoding="utf-8"))
+    assert settings["client"]["showErrorDetails"] == "none"
