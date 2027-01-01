@@ -6,9 +6,8 @@ from typing import Any, Dict, List, Optional
 
 import streamlit as st
 
-import firestore_service
-import gemini_service
-from gemini_service import AIServiceError
+from dainandini.services import firestore_service, gemini_service
+from dainandini.services.gemini_service import AIServiceError
 
 logger = logging.getLogger(__name__)
 

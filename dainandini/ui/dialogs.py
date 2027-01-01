@@ -8,15 +8,14 @@ from datetime import date
 
 import streamlit as st
 
-import auth
-import config
-import conversation
-import demo
-import entry_list
-import firestore_service
-from brand import MOODS
-from entries import entry_day, entry_title, search
-from theme import theme_colors, theme_dialog
+from dainandini.core import config
+from dainandini.core.brand import MOODS
+from dainandini.core.entries import entry_day, entry_title, search
+from dainandini.services import conversation, firestore_service
+from dainandini.demo import content as demo
+from dainandini.ui import entry_list
+from dainandini.ui.screens import login
+from dainandini.ui.theme import theme_colors, theme_dialog
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +54,7 @@ def leave(action: str, **details):
 
 def _go(action: str, **details):
     if action == "sign_out":
-        auth.logout_user()
+        login.logout_user()
     conversation.start(**details)
     st.rerun()
 
@@ -184,13 +183,13 @@ def settings_dialog():
         st.markdown(demo.ABOUT)
         return
     st.markdown("#### Privacy and data")
-    st.markdown(auth.PRIVACY_TEXT)
+    st.markdown(login.PRIVACY_TEXT)
     with st.container(horizontal=True, key="settings_actions"):
         if st.button("Sign out", key="sign_out_btn"):
             if st.session_state.dirty:
                 request("leave", action="sign_out")
                 st.rerun()
-            auth.logout_user()
+            login.logout_user()
         if st.button("Delete all my data", key="delete_all_btn", type="tertiary"):
             request("delete_all")
             st.rerun()

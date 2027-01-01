@@ -4,11 +4,10 @@ from datetime import date
 
 import streamlit as st
 
-import config
-import dialogs
-import entry_list
-from brand import data_uri, face_svg
-from entries import entry_day, entry_mood
+from dainandini.core import config
+from dainandini.core.brand import data_uri, face_svg
+from dainandini.core.entries import entry_day, entry_mood
+from dainandini.ui import dialogs, entry_list
 
 
 def _move(months: int):

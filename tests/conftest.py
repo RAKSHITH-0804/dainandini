@@ -17,10 +17,10 @@ os.environ["DEMO_MODE"] = "false"  # whatever a local .env says
 with patch("google.cloud.secretmanager.SecretManagerServiceClient", side_effect=RuntimeError("offline")), \
      patch("firebase_admin.initialize_app"), \
      patch("firebase_admin.firestore.client", return_value=MagicMock()):
-    import auth  # noqa: F401 - loads config
-    import firestore_service
-    import gemini_service as gs
-    import theme
+    from dainandini.services import auth  # noqa: F401 - loads config
+    from dainandini.services import firestore_service
+    from dainandini.services import gemini_service as gs
+    from dainandini.ui import theme
 
 from streamlit.testing.v1 import AppTest
 
@@ -46,7 +46,7 @@ def app():
          patch.object(firestore_service, "update_journal_entry", return_value=True) as update, \
          patch.object(firestore_service, "delete_journal_entry", return_value=True) as delete, \
          patch.object(gs, "create_chat_session", return_value=chat) as create_chat:
-        at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30)
+        at = AppTest.from_file(str(ROOT / "dainandini" / "app.py"), default_timeout=30)
         at.session_state["authenticated"] = True
         at.session_state["user"] = {
             "id": "u1", "email": XSS, "name": XSS,

@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 import firebase_admin
 from firebase_admin import credentials, firestore
 
-from config import DEMO_MODE, FIREBASE_KEY_PATH
+from dainandini.core.config import DEMO_MODE, FIREBASE_KEY_PATH
 
 logger = logging.getLogger(__name__)
 

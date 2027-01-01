@@ -5,11 +5,10 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-import auth
-import gemini_service as gs
-import prompts
 from conftest import ROOT, XSS
-from ui_safety import safe_multiline, safe_text
+from dainandini.core.ui_safety import safe_multiline, safe_text
+from dainandini.services import auth, gemini_service as gs, prompts
+from dainandini.ui.screens import login
 
 SECRET = "SECRET-INTERNAL-DETAIL"
 HISTORY = [{"role": "user", "content": "hello"}]
@@ -178,9 +177,9 @@ def test_missing_google_identity_is_refused(user):
 def test_sign_out_clears_session_and_cookie():
     fake = FakeStreamlit({"is_logged_in": True, "sub": "1"})
     fake.session_state["chat_history"] = ["private"]
-    with patch.object(auth, "st", fake), patch.object(auth, "current_theme", return_value="night"), \
+    with patch.object(login, "st", fake), patch.object(login, "current_theme", return_value="night"), \
          pytest.raises(SystemExit):
-        auth.logout_user()
+        login.logout_user()
     assert fake.session_state == {"theme": "night"}
     fake.logout.assert_called_once()
 

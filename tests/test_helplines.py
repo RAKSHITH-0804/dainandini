@@ -4,9 +4,8 @@ from unittest.mock import patch
 
 import pytest
 
-import gemini_service as gs
-import helplines
-import prompts
+from dainandini.services import gemini_service as gs, prompts
+from dainandini.ui import helplines
 
 
 LINE, BOX = 'class="dn-helplines"', 'class="dn-helplines-box"'
