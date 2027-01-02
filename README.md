@@ -4,6 +4,8 @@
 
 **[Try the live demo](https://dainandini.streamlit.app)**. It's read-only, with made-up entries and no sign-in.
 
+**[Watch the full demo video](https://drive.google.com/file/d/1F9td4-SJOejV2-pzA1WPLZquho7XF2OW/view)** (2½ minutes). It shows the full app with live Gemini replies.
+
 Dainandini is an AI journal. Write, speak or share a photo, talk your day through with Gemini, and save the conversation as a reflection. Over time it shows your moods, themes and streaks.
 
 It is for reflection only. It is not medical advice and not an emergency service.

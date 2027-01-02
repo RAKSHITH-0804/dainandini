@@ -19,6 +19,7 @@ Dainandini is a private journal, so this public link uses made-up entries and sa
 would need paid hosting and AI usage, and stronger privacy safeguards for real users' data. The full app has \
 Google sign-in, Firestore storage and live Gemini replies. I can show it in a live walkthrough.
 """
+VIDEO = "https://drive.google.com/file/d/1F9td4-SJOejV2-pzA1WPLZquho7XF2OW/view"
 GITHUB = "https://github.com/RAKSHITH-0804/dainandini"
 LINKEDIN = "https://www.linkedin.com/in/rakshith-on"
 

@@ -230,6 +230,7 @@ def welcome_to_demo():
 @st.dialog(demo.WHY_TITLE)
 def why_demo_dialog():
     st.markdown(demo.WHY)
+    st.link_button("Watch full demo", demo.VIDEO, icon=":material/play_circle:", width="stretch")
     with st.container(horizontal=True, key="why_demo_links"):
         st.link_button("GitHub", demo.GITHUB, icon=":material/code:")
         st.link_button("LinkedIn", demo.LINKEDIN, icon=":material/person:")
